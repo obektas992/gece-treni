@@ -45,9 +45,23 @@ export function profileView() {
             .join('')}</div>`
         : ''
     }
+    ${fluencyCard(s.fluency || [])}
+    <a class="row-card" href="#review">${icon.check}<div class="row-text">Tekrar destesi · ${Object.keys(s.review || {}).length} kart</div>${icon.chevron}</a>
     <a class="row-card" href="#words"><span class="mono big accent-text">${nWords}</span><div class="row-text">Kelimelerim</div>${icon.chevron}</a>
     ${p ? `<a class="row-card ${days > 35 ? 'warn' : ''}" href="#test">${icon.target}<div class="row-text">${days > 35 ? 'Son sınavın üzerinden 5 hafta geçti. Tekrar ölçelim mi?' : 'Sınavı tekrar çöz'}</div>${icon.chevron}</a>` : ''}
     <a class="row-card" href="#settings">${icon.gear}<div class="row-text">Ayarlar</div>${icon.chevron}</a>
     <div class="nav-space"></div>
   </main>${nav('profile')}`;
+}
+
+// Fluency over time: the last round of each story drill, words per minute.
+function fluencyCard(hist) {
+  if (!hist.length) return `<a class="row-card subtle" href="#story">${icon.flame}<div class="row-text">Akıcılığını ölçmek için bir hikâye turu yap</div>${icon.chevron}</a>`;
+  const pts = hist.slice(-10).map((h) => h.rounds[h.rounds.length - 1]?.wpm || 0);
+  const max = Math.max(...pts, 60);
+  const first = hist[0].rounds[hist[0].rounds.length - 1]?.wpm || 0;
+  const last = pts[pts.length - 1];
+  return `<div class="skills"><div class="skill-top"><span>Akıcılık (son tur, kelime/dk)</span><span class="mono accent-text">${last}</span></div>
+    <div class="spark">${pts.map((p) => `<i style="height:${Math.max(6, Math.round((p / max) * 100))}%"></i>`).join('')}</div>
+    <div class="muted small">${hist.length > 1 ? `İlk hikâye turundan beri ${last - first >= 0 ? '+' : ''}${last - first} kelime/dk` : 'İlk ölçüm alındı. Her turda buraya bir çubuk eklenecek.'}</div></div>`;
 }

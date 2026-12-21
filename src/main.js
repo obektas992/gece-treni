@@ -26,6 +26,10 @@ import { testIntroView } from './view-test.js';
 import { lessonsView, lessonView, lessonScenario } from './view-lessons.js';
 import { profileView } from './view-profile.js';
 import { bumpTopic, nudgeSkill, recommendedLesson } from './progress.js';
+import { reviewView } from './view-review.js';
+import { storyListView, storyView } from './view-story.js';
+import { habitView, habitDoneToday, habitPrompt } from './view-habit.js';
+import { sync as syncReview, dueCount, addPhrase } from './review.js';
 
 let cleanup = null;
 
@@ -70,6 +74,9 @@ function homeView() {
   const sc = nextScenario();
   const tx = nextText();
   const rec = s.profile ? recommendedLesson() : null;
+  syncReview();
+  const due = dueCount();
+  const habitToday = s.habit?.trigger && !habitDoneToday();
   const ph = [0, 1, 2].map((i) => phraseOfDay(i));
   const nWords = Object.keys(s.marked).length;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -113,6 +120,15 @@ function homeView() {
           : ''
     }
 
+    ${due ? `<a class="row-card accent-card" href="#review"><span class="mono big accent-text">${due}</span><div class="row-text"><b>Tekrar zamanı</b><br><span class="small">Kelime, kalıp ve hatalarından ${due} kart seni bekliyor. ~${Math.max(2, Math.round(due * 0.4))} dk</span></div>${icon.chevron}</a>` : ''}
+    ${
+      habitToday
+        ? `<a class="row-card" href="#habit"><span class="ic accent">${icon.chat}</span><div class="row-text"><span class="mono label">1 DK · ${esc(s.habit.trigger.toUpperCase())}</span><br>${esc(habitPrompt())}</div>${icon.chevron}</a>`
+        : !s.habit?.trigger
+          ? `<a class="row-card subtle" href="#habit"><span class="ic accent">${icon.chat}</span><div class="row-text">Her gün 1 dakika İngilizce düşünme alışkanlığı kur</div>${icon.chevron}</a>`
+          : ''
+    }
+
     <div class="tiles">
       <a class="tile" href="#read--${tx.id}">
         <div class="tile-top"><span class="ic coral">${icon.book}</span><span class="badge coral">ÇEVRİMDIŞI</span></div>
@@ -147,11 +163,15 @@ function homeView() {
       </div>`
       )
       .join('')}
+    <p class="muted small">Bu kalıplar tekrar destene eklendi; birkaç gün içinde senden İngilizcesini isteyeceğim.</p>
     <button class="btn-dark wide" data-close>Kapat</button>
   </dialog>`;
 
   const sheet = $('#phrase-sheet');
-  $('#phrase-tile').onclick = () => sheet.showModal();
+  $('#phrase-tile').onclick = () => {
+    ph.forEach((p) => addPhrase(p));
+    sheet.showModal();
+  };
   $('[data-close]', sheet).onclick = () => sheet.close();
   sheet.onclick = (e) => e.target === sheet && sheet.close();
   $$('[data-say]', sheet).forEach((b) => (b.onclick = () => speak(ph[+b.dataset.say].ex)));
@@ -164,6 +184,7 @@ function talkView() {
   app.innerHTML = `<main class="screen">
     <header class="page-head"><div class="mono label">KONUŞMA ROTASI</div><h1>Nereye gidiyoruz?</h1>
     <p class="muted">Her durak gerçek hayattan bir sahne. Takıldığın yerde ipucu var, sonunda Türkçe geri bildirim alırsın.</p></header>
+    <a class="row-card accent-card" href="#story"><span class="ic accent">${icon.flame}</span><div class="row-text"><b>Hikâye turu</b><br><span class="small">Aynı hikâyeyi 2, 1,5 ve 1 dakikada anlat. Donmayı azaltmanın en etkili alıştırması.</span></div>${icon.chevron}</a>
     <ol class="line">
       ${scenarios
         .map((s) => {
@@ -245,8 +266,13 @@ function chatView(id) {
               <div>${esc(m.text)}</div>
               <div class="bubble-tools"><button data-replay="${i}">${icon.speaker}Tekrar</button><button data-slow="${i}">Yavaş</button></div>
             </div></div>`;
+          if (m.attempt)
+            return `<div class="msg me"><div class="bubble attempt">${esc(m.text)}</div></div>
+              <div class="retry">${icon.bulb}<span><b>Tekrar dene:</b> ${esc(m.hint)}${
+                m.reveal ? `<br><span class="accent-text">“${esc(m.better)}”</span>` : m.superseded || !m.better ? '' : ` <button class="link-inline" data-reveal="${i}">Doğrusunu göster</button>`
+              }</span></div>`;
           return `<div class="msg me"><div class="bubble">${esc(m.text)}</div></div>${
-            m.better ? `<div class="fix">${icon.info}<span>Daha doğal: “${esc(m.better)}”${m.note ? ` <em>${esc(m.note)}</em>` : ''}</span></div>` : ''
+            m.better ? `<div class="fix">${icon.info}<span>Daha doğal: “${esc(m.better)}”${m.note ? ` <em>${esc(m.note)}</em>` : ''}</span></div>` : m.retry ? `<div class="fix ok">${icon.check}<span>Düzelttin!</span></div>` : ''
           }`;
         })
         .join('') +
@@ -256,6 +282,13 @@ function chatView(id) {
 
     $$('[data-replay]').forEach((b) => (b.onclick = () => speak(st.history[+b.dataset.replay].text)));
     $$('[data-slow]').forEach((b) => (b.onclick = () => speak(st.history[+b.dataset.slow].text, { rate: 0.7 })));
+    $$('[data-reveal]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          st.history[+b.dataset.reveal].reveal = true;
+          render();
+        })
+    );
     $('#hint-say')?.addEventListener('click', () => speak(st.hint));
     $('#fb-btn')?.addEventListener('click', finish);
     msgs.scrollTop = msgs.scrollHeight;
@@ -276,13 +309,22 @@ function chatView(id) {
       st.status = 'idle';
       return render();
     }
-    st.history.push({ role: 'user', text });
+    const prev = st.history[st.history.length - 1];
+    const retry = prev?.role === 'user' && prev.attempt;
+    if (retry) prev.superseded = true;
+    st.history.push({ role: 'user', text, retry });
     st.status = 'thinking';
     st.showHint = false;
     render();
     try {
       const r = await chatTurn(sc, st.history);
       const last = st.history[st.history.length - 1];
+      if (r.try_again && !retry && r.hint_tr) {
+        // Hint first: the learner fixes the line before the partner answers.
+        Object.assign(last, { attempt: true, hint: r.hint_tr, better: r.better, note: r.note_tr });
+        st.status = 'idle';
+        return render();
+      }
       if (r.better && r.better.trim().toLowerCase() !== text.toLowerCase()) {
         last.better = r.better;
         last.note = r.note_tr;
@@ -296,6 +338,7 @@ function chatView(id) {
       speak(r.reply);
     } catch (e) {
       st.history.pop();
+      if (retry) prev.superseded = false;
       st.status = 'idle';
       render();
       toast(errorText(e));
@@ -728,6 +771,9 @@ function settingsView() {
       st.mistakes = [];
       st.readProgress = {};
       st.profile = null;
+      st.review = {};
+      st.fluency = [];
+      st.habit = null;
       st.topics = {};
       st.lessonsDone = {};
     });
@@ -751,6 +797,10 @@ function route() {
   else if (view === 'lesson') cleanup = lessonView(arg) || null;
   else if (view === 'lchat') chatView(lessonScenario(arg));
   else if (view === 'profile') profileView();
+  else if (view === 'review') cleanup = reviewView() || null;
+  else if (view === 'story' && arg) cleanup = storyView(arg) || null;
+  else if (view === 'story') storyListView();
+  else if (view === 'habit') cleanup = habitView() || null;
   else if (view === 'settings') settingsView();
   else homeView();
 }

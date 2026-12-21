@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { get } from './store.js';
-import { turnSpec, feedbackSpec, lookupSpec, checkSpec, rateSpec } from './prompts.js';
+import { turnSpec, feedbackSpec, lookupSpec, checkSpec, rateSpec, storySpec, translateSpec } from './prompts.js';
 
 const MODEL = 'claude-opus-5-5';
 
@@ -55,4 +55,12 @@ export async function checkAnswer(opts) {
 
 export async function rateSpeaking(items) {
   return ask(rateSpec(items));
+}
+
+export async function storyFeedback(prompt, texts) {
+  return ask(storySpec(prompt, texts));
+}
+
+export async function translateWord(tr) {
+  return ask(translateSpec(tr));
 }

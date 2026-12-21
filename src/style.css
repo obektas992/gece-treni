@@ -369,3 +369,48 @@ h1, h2, h3 { font-family: var(--display); margin: 0; }
 .start-opt span { font-size: 13px; color: var(--muted); }
 .start-opt.on { border-color: var(--accent); }
 .start-opt.on b { color: var(--accent); }
+
+/* ---------- review ---------- */
+.q-card.col { flex-direction: column; align-items: flex-start; gap: 8px; }
+.hint-tr { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.45; }
+.answer { background: var(--card); border: 1.5px solid var(--accent); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.answer-en { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 22px; color: var(--accent); }
+
+/* ---------- story round ---------- */
+.clock { font-family: var(--mono); font-size: 40px; text-align: center; color: var(--text); }
+.clock.big { font-size: 64px; }
+.clock.warn { color: var(--coral); }
+.clock.done { color: var(--accent); }
+.center-text { text-align: center; }
+.ring-wrap { position: relative; width: 120px; height: 120px; align-self: center; }
+.ring-wrap .ring { position: absolute; inset: 0; }
+.mic-big { position: absolute; inset: 0; border-radius: 50%; background: var(--accent); color: var(--ink); display: flex; align-items: center; justify-content: center; }
+.mic-big svg { width: 44px; height: 44px; }
+.live-text { min-height: 52px; text-align: center; font-family: var(--serif); font-size: 18px; line-height: 1.45; color: var(--soft); margin: 0; }
+.chunks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chunk { font-size: 13px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--muted-line); color: var(--soft); }
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.metrics div { display: flex; flex-direction: column; }
+.metrics b { font-family: var(--display); font-size: 34px; line-height: 1; }
+.metrics span { font-size: 12px; color: var(--ink-muted); }
+.metrics em, .flow em { font-style: normal; font-family: var(--mono); font-size: 12px; }
+em.up { color: #3a7d00; } em.down { color: #c2441e; }
+.flow { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.flow > div { flex: 1; display: flex; flex-direction: column; }
+.flow b { font-family: var(--display); font-size: 30px; line-height: 1.1; }
+.flow small { font-size: 11px; color: var(--ink-muted); }
+.flow > i { font-style: normal; color: var(--ink-muted); }
+.spark { display: flex; align-items: flex-end; gap: 4px; height: 56px; }
+.spark i { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; }
+
+/* ---------- habit ---------- */
+.habit-grid { display: grid; grid-template-columns: repeat(11, 1fr); gap: 5px; }
+.habit-grid i { aspect-ratio: 1; border-radius: 4px; background: var(--line); }
+.habit-grid i.on { background: var(--accent); }
+
+/* ---------- try again in chat ---------- */
+.bubble.attempt { opacity: .6; text-decoration: line-through; text-decoration-color: var(--coral); }
+.retry { display: flex; gap: 8px; align-self: flex-end; max-width: 88%; background: rgba(255,138,107,.12); border: 1px solid var(--coral); border-radius: 14px; padding: 10px 12px; font-size: 14px; line-height: 1.45; }
+.retry svg { color: var(--coral); }
+.link-inline { color: var(--accent); text-decoration: underline; font-size: 13px; }
+.fix.ok svg { color: var(--accent); }

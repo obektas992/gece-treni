@@ -5,11 +5,13 @@ const PROFILE = `The learner is a Turkish native speaker at about B1 level who h
 const turnSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['reply', 'better', 'note_tr', 'goals_done', 'hint', 'finished'],
+  required: ['reply', 'better', 'note_tr', 'try_again', 'hint_tr', 'goals_done', 'hint', 'finished'],
   properties: {
     reply: { type: 'string', description: "Your next line in character, spoken English." },
     better: { type: 'string', description: "A more natural version of the learner's last line, or empty string if it was already natural." },
     note_tr: { type: 'string', description: 'Very short Turkish explanation of the correction, or empty string.' },
+    try_again: { type: 'boolean', description: 'True to ask the learner to fix their last line themselves before you answer (see rules).' },
+    hint_tr: { type: 'string', description: 'When try_again is true: a very short Turkish nudge that points at the problem without giving the answer, e.g. "Geçmiş zaman?" or "Bir kelime eksik: ___ you like…?". Otherwise empty string.' },
     goals_done: { type: 'array', items: { type: 'integer' }, description: 'Zero-based indices of all goals the learner has completed so far.' },
     hint: { type: 'string', description: 'One short example line the learner could say next.' },
     finished: { type: 'boolean', description: 'True when the conversation has reached a natural end.' },
@@ -30,10 +32,14 @@ How to talk:
 - The learner's lines come from speech recognition, so ignore missing punctuation and small transcription slips.
 - If the learner writes in Turkish or seems stuck, stay in character but make your next question simpler.
 - Do not correct them inside your reply. Corrections go only in "better" and "note_tr", and only for real mistakes or clearly unnatural phrasing.
+- "Try again" corrections: when the learner's last line has a clear grammar or word mistake that they could probably fix themselves (a wrong tense, a missing word, a wrong form), set "try_again" to true and give a short "hint_tr" that points at the problem without the answer. Still fill "better" with the correct version (it is hidden until they ask) and still write "reply" as your normal answer. Do this at most every other learner turn, never for small slips or style, and never when the line starts with "(Second try)". After a second try, answer normally and use "better" if it is still wrong.
 - Set "finished" to true once all goals are done and you have said a natural goodbye, or if the learner says goodbye.
 ${scenario.grammarFocus ? `\nThis is practice after a grammar lesson on: ${scenario.grammarFocus}. Ask questions that naturally make the learner use this structure. In "better" and "note_tr", pay special attention to this structure.\n` : ''}${recent ? `\nThe learner made these mistakes in earlier sessions. When it fits naturally, create a chance for them to use the correct form again:\n${recent}` : ''}`;
 
-  const messages = history.map((m) => ({ role: m.role, content: m.text }));
+  // A line the learner fixed after a hint is replaced by the fixed version.
+  const messages = history
+    .filter((m) => !m.superseded)
+    .map((m) => ({ role: m.role, content: m.retry ? `(Second try) ${m.text}` : m.text }));
   return { system, messages, schema: turnSchema };
 }
 
@@ -154,5 +160,62 @@ export function rateSpec(items) {
     schema: rateSchema,
     effort: 'medium',
     maxTokens: 6000,
+  };
+}
+
+const storySchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['summary_tr', 'corrections', 'tip_tr'],
+  properties: {
+    summary_tr: { type: 'string', description: 'Two short Turkish sentences: how the story developed across the rounds, encouraging and honest.' },
+    corrections: {
+      type: 'array',
+      description: 'Up to 4 of the most useful corrections, taken from what the learner actually said.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['original', 'better', 'note_tr', 'topic'],
+        properties: {
+          original: { type: 'string' },
+          better: { type: 'string' },
+          note_tr: { type: 'string' },
+          topic: { type: 'string', enum: [...topicIds, 'vocabulary', 'other'] },
+        },
+      },
+    },
+    tip_tr: { type: 'string', description: 'One concrete Turkish tip for the next story round, e.g. a useful chunk to reuse.' },
+  },
+};
+
+// Delayed corrections after a 4/3/2 story round: three tellings of the same story.
+export function storySpec(prompt, texts) {
+  const body = texts.map((t, i) => `Round ${i + 1}: ${t}`).join('\n\n');
+  return {
+    system: `You are a kind speaking coach. ${PROFILE}
+The learner told the same story three times with less time each round (a fluency drill). The text comes from speech recognition, so ignore punctuation and small transcription slips. Give corrections only now, after the drill, and focus on errors that repeat or that matter for being understood.`,
+    messages: [{ role: 'user', content: `Prompt: ${prompt}\n\n${body}` }],
+    schema: storySchema,
+    effort: 'medium',
+    maxTokens: 6000,
+  };
+}
+
+const translateSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['en', 'example'],
+  properties: {
+    en: { type: 'string', description: 'The most common everyday English word or short phrase for this Turkish word.' },
+    example: { type: 'string', description: 'A short, simple English example sentence.' },
+  },
+};
+
+export function translateSpec(tr) {
+  return {
+    system: 'You are a concise Turkish-English dictionary for a learner. Give the everyday English word or phrase a person would actually say.',
+    messages: [{ role: 'user', content: `Turkish: "${tr}"` }],
+    schema: translateSchema,
+    maxTokens: 2000,
   };
 }
