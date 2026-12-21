@@ -13,9 +13,9 @@ export const SKILLS = {
 
 const clamp = (n) => Math.max(0, Math.min(100, Math.round(n)));
 
-// Bands of 20: 0-19 A1, 20-39 A2, 40-59 B1, 60-79 B2, 80+ C1.
+// Six equal bands over 0-100: A1, A2, B1, B2, C1, C2.
 export function levelOf(score) {
-  return LEVELS[Math.min(4, Math.floor(clamp(score) / 20))];
+  return LEVELS[Math.min(LEVELS.length - 1, Math.floor((clamp(score) / 100) * LEVELS.length))];
 }
 
 export function overall(skills) {

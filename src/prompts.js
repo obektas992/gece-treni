@@ -137,7 +137,7 @@ const rateSchema = {
   additionalProperties: false,
   required: ['score', 'strengths_tr', 'weaknesses_tr', 'weak_topics', 'note_tr'],
   properties: {
-    score: { type: 'integer', description: 'Speaking score 0-100 on this scale: 0-19 A1, 20-39 A2, 40-59 B1, 60-79 B2, 80-100 C1.' },
+    score: { type: 'integer', description: 'Speaking score 0-100 on this scale: 0-16 A1 (or no real answer), 17-33 A2, 34-49 B1, 50-66 B2, 67-83 C1, 84-100 C2.' },
     strengths_tr: { type: 'array', items: { type: 'string' }, description: 'Up to 2 strengths, Turkish, short.' },
     weaknesses_tr: { type: 'array', items: { type: 'string' }, description: 'Up to 3 weaknesses, Turkish, short and concrete.' },
     weak_topics: { type: 'array', items: { type: 'string', enum: topicIds }, description: 'Grammar topics where the learner made mistakes.' },
@@ -149,7 +149,7 @@ const rateSchema = {
 export function rateSpec(items) {
   const text = items.map((x, i) => `Q${i + 1}: ${x.en}\nA${i + 1}: ${x.answer || '(no answer)'}`).join('\n\n');
   return {
-    system: `You are an experienced CEFR speaking examiner. Rate a learner's short spoken answers (transcribed by speech recognition, so ignore punctuation and small transcription slips). Judge range, accuracy, fluency and how fully they answered. Be fair, not generous. Grammar topics to choose from: ${TOPIC_LIST}.`,
+    system: `You are an experienced CEFR speaking examiner. Rate a learner's short spoken answers, transcribed by speech recognition, so ignore punctuation and small transcription slips. Learners range from complete beginners (who may answer with a few words or in Turkish, which scores in the A1 band) to near-native speakers. Judge range, accuracy, fluency and how fully they answered. Be fair, not generous. Grammar topics to choose from: ${TOPIC_LIST}.`,
     messages: [{ role: 'user', content: text }],
     schema: rateSchema,
     effort: 'medium',

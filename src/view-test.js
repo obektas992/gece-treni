@@ -5,7 +5,7 @@ import { speak, stopSpeaking } from './speech.js';
 import { voiceBox } from './voice.js';
 import { rateSpeaking } from './ai.js';
 import * as store from './store.js';
-import { vocab, grammar, reading, listening, speaking, LEVELS } from './data/placement.js';
+import { vocab, grammar, reading, listening, speaking, speakingEasy, speakingHard, LEVELS, STARTS } from './data/placement.js';
 import { saveProfile, setTopic, bumpTopic, levelOf, overall, strengthsWeaknesses, recommendedLesson, SKILLS } from './progress.js';
 
 const N_VOCAB = 10;
@@ -13,12 +13,18 @@ const N_GRAMMAR = 14;
 const SECTIONS = [
   { key: 'vocab', label: 'KELİME', n: N_VOCAB },
   { key: 'grammar', label: 'GRAMER', n: N_GRAMMAR },
-  { key: 'reading', label: 'OKUMA', n: reading.reduce((a, r) => a + r.qs.length, 0) },
-  { key: 'listening', label: 'DİNLEME', n: listening.length },
+  { key: 'reading', label: 'OKUMA', n: 6 },
+  { key: 'listening', label: 'DİNLEME', n: 5 },
   { key: 'speaking', label: 'KONUŞMA', n: speaking.length },
 ];
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const LO = -0.5;
+const HI = LEVELS.length - 0.5;
+// Ability runs from -0.5 (below A1) to 5.5 (top of C2); the score is the same scale as 0-100.
+const toScore = (ability) => Math.round(clamp(((ability - LO) / (HI - LO)) * 100, 0, 100));
+// Fixed item sets (reading, listening): each answer is evidence just above or below the item's level.
+const evidence = (items) => items.reduce((a, x) => a + (x.ok ? x.lv + 1.25 : x.lv - 1), 0) / (items.length || 1);
 
 // ---------- intro ----------
 export function testIntroView() {
@@ -27,9 +33,9 @@ export function testIntroView() {
     ${topbar('Seviye tespit sınavı', '5 BÖLÜM · ~15 DK', p ? '#profile' : '#home')}
     <section class="ticket">
       <div class="ticket-top">
-        <div class="mono ticket-meta"><span>BİNİŞ KARTI · SEVİYE</span><span>A1 → C1</span></div>
+        <div class="mono ticket-meta"><span>BİNİŞ KARTI · SEVİYE</span><span>A1 → C2</span></div>
         <h2>Nereden başlıyoruz?</h2>
-        <p>Sorular cevaplarına göre zorlaşır ya da kolaylaşır. Bilmediğin soruda tahmin etme, “Bilmiyorum” de: sonuç daha doğru çıkar.</p>
+        <p>Hiç bilmeyenden çok iyi bilene kadar herkes için. Sorular cevaplarına göre zorlaşır ya da kolaylaşır. Bilmediğin soruda tahmin etme, “Bilmiyorum” de: sonuç daha doğru çıkar.</p>
       </div>
       <div class="ticket-cut"></div>
       <div class="ticket-bottom">
@@ -37,24 +43,36 @@ export function testIntroView() {
         <button class="btn-dark" id="start">${icon.play}Başla</button>
       </div>
     </section>
+    <h3 class="sub-h">İngilizcen sence ne durumda?</h3>
+    <p class="muted small">Sınav buna göre başlar; yanılıyorsan kendisi düzeltir.</p>
+    <div class="start-pick">${STARTS.map((x, i) => `<button class="start-opt${i === 2 ? ' on' : ''}" data-start="${x.start}"><b>${esc(x.label)}</b><span>${esc(x.sub)}</span></button>`).join('')}</div>
     <div class="sec-list">
-      ${SECTIONS.map((s, i) => `<div class="sec-item"><span class="mono accent-text">0${i + 1}</span><span class="grow">${s.label[0] + s.label.slice(1).toLocaleLowerCase('tr')}</span><span class="mono muted">${s.n} soru</span></div>`).join('')}
+      ${SECTIONS.map((s, i) => `<div class="sec-item"><span class="mono accent-text">0${i + 1}</span><span class="grow">${s.label[0] + s.label.slice(1).toLocaleLowerCase('tr')}</span><span class="mono muted">${s.key === 'vocab' || s.key === 'grammar' ? 'en fazla ' : ''}${s.n} soru</span></div>`).join('')}
     </div>
     <p class="muted small">Konuşma bölümünde 3 soruya sesli cevap vereceksin; puanı Claude verir. İnternet yoksa bu bölüm atlanır ve tahmini puan yazılır.</p>
     <h3 class="sub-h">Sınav yerine seviyemi kendim seçeyim</h3>
     <div class="lvl-pick">${LEVELS.map((l) => `<button class="chip-btn" data-lvl="${l}">${l}</button>`).join('')}</div>
   </main>`;
-  $('#start').onclick = () => testRun();
+  let start = 2;
+  $$('[data-start]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        start = +b.dataset.start;
+        $$('[data-start]').forEach((x) => x.classList.toggle('on', x === b));
+      })
+  );
+  $('#start').onclick = () => (cleanupRun = testRun(start));
   $$('[data-lvl]').forEach(
     (b) =>
       (b.onclick = () => {
-        const v = LEVELS.indexOf(b.dataset.lvl) * 20 + 10;
+        const v = toScore(LEVELS.indexOf(b.dataset.lvl));
         const skills = Object.fromEntries(Object.keys(SKILLS).map((k) => [k, v]));
         saveProfile(skills, Object.keys(SKILLS));
         toast(`Seviye ${b.dataset.lvl} olarak kaydedildi`);
         go('#profile');
       })
   );
+  return () => cleanupRun?.();
 }
 
 // ---------- the test ----------
@@ -64,15 +82,20 @@ function pickNear(pool, used, ability) {
   return left[0];
 }
 
-function testRun() {
+let cleanupRun = null;
+
+function testRun(start) {
   const st = {
     sec: 0,
     q: 0,
-    ability: { vocab: 2, grammar: 2 },
+    ability: { vocab: start, grammar: start },
     trail: { vocab: [], grammar: [] },
     used: { vocab: new Set(), grammar: new Set() },
-    correct: { reading: [0, 0], listening: 0 },
-    listenW: 0,
+    readItems: [],
+    listenItems: [],
+    texts: [],
+    clips: [],
+    prompts: speaking,
     topicHits: [],
     spoken: [],
   };
@@ -112,7 +135,10 @@ function testRun() {
   }
 
   function adaptive(key, pool, n) {
-    if (st.q >= n) return nextSection();
+    // Stop early when the learner is clearly at the floor or the ceiling.
+    const a = st.ability[key];
+    const settled = st.q >= 6 && (a <= LO + 0.3 || a >= HI - 0.3);
+    if (st.q >= n || settled) return nextSection();
     current = pickNear(pool, st.used[key], st.ability[key]);
     st.used[key].add(current.i);
     const it = current.x;
@@ -126,7 +152,7 @@ function testRun() {
     onAnswer((o) => {
       const ok = o === it.a;
       const step = st.q < 3 ? 0.75 : st.q < 7 ? 0.5 : 0.35;
-      st.ability[key] = clamp(st.ability[key] + (ok ? step : -step), -0.5, 4.5);
+      st.ability[key] = clamp(st.ability[key] + (ok ? step : -step), LO, HI);
       st.trail[key].push(st.ability[key]);
       if (key === 'grammar') st.topicHits.push({ topic: it.topic, ok, lv: it.lv });
       st.q++;
@@ -137,23 +163,22 @@ function testRun() {
   function readingStep() {
     let k = st.q;
     let ti = 0;
-    while (ti < reading.length && k >= reading[ti].qs.length) k -= reading[ti++].qs.length;
-    if (ti >= reading.length) return nextSection();
-    const r = reading[ti];
+    while (ti < st.texts.length && k >= st.texts[ti].qs.length) k -= st.texts[ti++].qs.length;
+    if (ti >= st.texts.length) return nextSection();
+    const r = st.texts[ti];
     const it = r.qs[k];
     frame(`<article class="paper"><div class="mono label dark">${esc(r.title.toUpperCase())}</div><p>${esc(r.text)}</p></article>
       <p class="q-tr">${esc(it.q)}</p>${optionsHtml(it.opts)}`);
     onAnswer((o) => {
-      if (o === it.a) st.correct.reading[ti]++;
+      st.readItems.push({ lv: r.lv, ok: o === it.a });
       st.q++;
       readingStep();
     });
   }
 
-  const LISTEN_W = [12, 16, 18, 20, 24];
   function listeningStep() {
-    if (st.q >= listening.length) return nextSection();
-    const it = listening[st.q];
+    if (st.q >= st.clips.length) return nextSection();
+    const it = st.clips[st.q];
     let plays = 0;
     frame(`<p class="muted small">Cümleyi dinle (en fazla 2 kez), sonra soruyu cevapla. Metni göremezsin.</p>
       <div class="listen"><button class="play-big" id="play" aria-label="Dinle">${icon.speaker}</button><span class="mono label" id="plays">2 DİNLEME HAKKI</span></div>
@@ -168,20 +193,20 @@ function testRun() {
     $('#play').onclick = play;
     onAnswer((o) => {
       stopSpeaking();
-      if (o === it.a) st.listenW += LISTEN_W[st.q];
+      st.listenItems.push({ lv: it.lv, ok: o === it.a });
       st.q++;
       listeningStep();
     });
   }
 
   function speakingStep() {
-    if (st.q >= speaking.length) return finish();
-    const it = speaking[st.q];
+    if (st.q >= st.prompts.length) return finish();
+    const it = st.prompts[st.q];
     frame(`<p class="q-tr">${esc(it.tr)}</p>
       <div class="q-card"><div class="q-en">“${esc(it.en)}”</div><button class="round-btn sm" id="say" aria-label="Dinle">${icon.speaker}</button></div>
-      <p class="muted small">2-4 cümle yeterli. Mükemmel olması gerekmiyor; bildiğin gibi anlat.</p>
+      <p class="muted small">${st.prompts === speakingEasy ? 'Bildiğin kadarıyla söyle; tek kelime ya da kısa cümle de olur.' : '2-4 cümle yeterli. Mükemmel olması gerekmiyor; bildiğin gibi anlat.'}</p>
       <div id="vb"></div>
-      <button class="btn-accent wide" id="next">${st.q === speaking.length - 1 ? 'Bitir' : 'Sonraki'}</button>
+      <button class="btn-accent wide" id="next">${st.q === st.prompts.length - 1 ? 'Bitir' : 'Sonraki'}</button>
       <button class="link-btn center" id="skip">Konuşma bölümünü atla</button>`);
     $('#say').onclick = () => speak(it.en);
     voice = voiceBox($('#vb'), { placeholder: 'Mikrofona dokun ya da İngilizce yaz…' });
@@ -200,9 +225,21 @@ function testRun() {
     };
   }
 
+  // The estimate so far picks texts, clips and speaking prompts near the learner's level.
+  const estimate = () => (st.ability.vocab + st.ability.grammar) / 2;
+
   function nextSection() {
     st.sec++;
     st.q = 0;
+    const est = estimate();
+    if (SECTIONS[st.sec]?.key === 'reading') {
+      const i = clamp(Math.round(est - 0.5), 0, reading.length - 2);
+      st.texts = [reading[i], reading[i + 1]];
+    }
+    if (SECTIONS[st.sec]?.key === 'listening') {
+      st.clips = [...listening].sort((a, b) => Math.abs(a.lv - est) - Math.abs(b.lv - est)).slice(0, 5).sort((a, b) => a.lv - b.lv);
+    }
+    if (SECTIONS[st.sec]?.key === 'speaking') st.prompts = est < 1.5 ? speakingEasy : est >= 3.5 ? speakingHard : speaking;
     const key = SECTIONS[st.sec]?.key;
     if (key === 'grammar') return adaptive('grammar', grammar, N_GRAMMAR);
     if (key === 'reading') return readingStep();
@@ -222,17 +259,17 @@ function testRun() {
     const fromTrail = (t) => {
       const last = t.slice(-5);
       const a = last.reduce((x, y) => x + y, 0) / (last.length || 1);
-      return Math.round(clamp(a * 20 + 10, 0, 100));
+      return toScore(a);
     };
     const skills = {
       vocab: fromTrail(st.trail.vocab),
       grammar: fromTrail(st.trail.grammar),
-      reading: Math.round(5 + (st.correct.reading[0] / 3) * 45 + (st.correct.reading[1] / 3) * 45),
-      listening: Math.round(5 + st.listenW),
+      reading: toScore(evidence(st.readItems)),
+      listening: toScore(evidence(st.listenItems)),
     };
     const estimated = [];
     let rated = null;
-    const answered = st.spoken.filter((x) => x.answer.split(/\s+/).length >= 3);
+    const answered = st.spoken.filter((x) => x.answer.trim());
     if (answered.length) {
       app.innerHTML = `<main class="screen"><div class="center-load"><div class="spinner"></div><p class="muted">Konuşman değerlendiriliyor…</p></div></main>`;
       try {
@@ -287,11 +324,12 @@ function resultView(rated) {
 
 export function levelLine(level) {
   return {
-    A1: 'Temelleri kuruyoruz. Kısa, net cümlelerle başlayacağız.',
+    A1: 'Sıfırdan başlıyoruz, hiç sorun değil. Önce en temel kelime ve cümlelerle ilerleyeceğiz.',
     A2: 'Günlük basit konuşmaları yapabiliyorsun. Şimdi cümleleri uzatma zamanı.',
     B1: 'Günlük hayatın çoğunu idare ediyorsun. Hedef: takılmadan, daha doğal konuşmak.',
     B2: 'Rahat iletişim kuruyorsun. Şimdi incelikler ve akıcılık.',
     C1: 'Çok iyi seviyedesin. Nüanslar ve doğal ifadeler üzerinde çalışalım.',
+    C2: 'Neredeyse ana dili gibi. Deyimler, üslup ve ince ayrımlar üzerinde parlatma yapalım.',
   }[level];
 }
 
