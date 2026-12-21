@@ -27,6 +27,7 @@ import { lessonsView, lessonView, lessonScenario } from './view-lessons.js';
 import { profileView } from './view-profile.js';
 import { bumpTopic, nudgeSkill, recommendedLesson } from './progress.js';
 import { reviewView } from './view-review.js';
+import { gamesView, gameView } from './view-games.js';
 import { storyListView, storyView } from './view-story.js';
 import { habitView, habitDoneToday, habitPrompt } from './view-habit.js';
 import { sync as syncReview, dueCount, addPhrase } from './review.js';
@@ -141,6 +142,8 @@ function homeView() {
         <div class="tile-sub">“${esc(ph[0].en)}”</div>
       </button>
     </div>
+
+    <a class="row-card accent-card" href="#games"><span class="ic accent">${icon.words}</span><div class="row-text"><b>Kelime oyunları</b><br><span class="small">Eşleştir, seç, yaz, söyle: kolaydan zora 6 kelime.</span></div>${icon.chevron}</a>
 
     <a class="row-card" href="#words">
       <div class="mono big accent-text">${nWords}</div>
@@ -705,7 +708,7 @@ function wordsView() {
   const list = Object.values(store.get().marked).sort((a, b) => b.addedAt - a.addedAt);
   app.innerHTML = `<main class="screen">
     <header class="page-head"><div class="mono label">KELİMELERİM · ${list.length}</div><h1>Topladığın kelimeler</h1>
-    <p class="muted">Okurken işaretlediklerin ve sohbetlerden eklediklerin burada. Kelime oyunları bu listeden üretilecek.</p></header>
+    <p class="muted">Okurken işaretlediklerin ve sohbetlerden eklediklerin burada. Kelime oyunları bu listeden de beslenir.</p></header>
     ${
       list.length
         ? `<div class="list">${list
@@ -801,6 +804,8 @@ function route() {
   else if (view === 'story' && arg) cleanup = storyView(arg) || null;
   else if (view === 'story') storyListView();
   else if (view === 'habit') cleanup = habitView() || null;
+  else if (view === 'games') gamesView();
+  else if (view === 'game') cleanup = gameView(arg) || null;
   else if (view === 'settings') settingsView();
   else homeView();
 }

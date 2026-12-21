@@ -414,3 +414,16 @@ em.up { color: #3a7d00; } em.down { color: #c2441e; }
 .retry svg { color: var(--coral); }
 .link-inline { color: var(--accent); text-decoration: underline; font-size: 13px; }
 .fix.ok svg { color: var(--accent); }
+
+/* ---------- word games ---------- */
+.match { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.match .col { display: flex; flex-direction: column; gap: 8px; }
+.m-card { min-height: 56px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--line); padding: 8px 10px; font-size: 15px; line-height: 1.25; transition: background .2s, border-color .2s, opacity .3s; }
+.m-card.en { font-weight: 600; }
+.m-card.sel { border-color: var(--accent); background: rgba(198,244,50,.12); }
+.m-card.done { border-color: var(--accent); background: var(--accent); color: var(--ink); opacity: .35; }
+.m-card.bad { border-color: var(--coral); animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.hint-letters { font-size: 22px; letter-spacing: 3px; color: var(--ink); }
+.coral-text { color: var(--coral); }
+.opt.tf { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }

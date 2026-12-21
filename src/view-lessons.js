@@ -46,13 +46,22 @@ export function lessonsView() {
 }
 
 // ---------- lesson ----------
-const STEPS = ['Sahne', 'Konu', 'Örnekler', 'Alıştırma', 'Konuş', 'Sohbet'];
+const STEPS = ['Sahne', 'Konu', 'Örnekler', 'Isınma', 'Alıştırma', 'Konuş', 'Sohbet'];
+// Exercises go from recognising to producing: choose, fill in, order, translate.
+const EX_ORDER = { choice: 0, gap: 1, order: 2, tr: 3 };
 
 export function lessonView(id) {
   const L = lessons[id];
   const T = getTopic(id);
   if (!L || !T) return go('#lessons');
-  const st = { step: 0, ex: 0, right: 0, answered: false, speakOk: null };
+  const st = { step: 0, ex: 0, right: 0, answered: false, speakOk: null, wu: 0, wuRight: 0 };
+  const exercises = [...L.exercises].sort((a, b) => EX_ORDER[a.t] - EX_ORDER[b.t]);
+  // Warm-up: is this sentence right or wrong? Built from the lesson's common mistakes and examples.
+  const warm = shuffle([
+    ...L.mistakes.map((m) => ({ s: m.wrong, ok: false, fix: m.right, note: m.note })),
+    ...L.mistakes.map((m) => ({ s: m.right, ok: true, note: m.note })),
+    ...L.examples.slice(0, 2).map(([en]) => ({ s: en, ok: true })),
+  ]).slice(0, 6);
   let voice = null;
 
   function frame(inner, nextLabel = 'Devam', nextDisabled = false) {
@@ -97,25 +106,56 @@ export function lessonView(id) {
         <p class="muted small">Sesli tekrar et. Ağzının alışması konuşurken donmanı azaltır.</p>
         ${L.examples
           .map(([en, tr]) => `<div class="phrase card"><div class="phrase-main"><div class="phrase-en">${esc(en)}</div><div class="phrase-tr">${esc(tr)}</div></div><button class="round-btn sm" data-say="${esc(en)}" aria-label="Dinle">${icon.speaker}</button></div>`)
-          .join('')}`, 'Alıştırmalara geç');
+          .join('')}`, 'Isınmaya geç');
     } else if (st.step === 3) {
-      exercise();
+      warmUp();
     } else if (st.step === 4) {
-      speakStep();
+      exercise();
     } else if (st.step === 5) {
+      speakStep();
+    } else if (st.step === 6) {
       result();
     }
   }
 
-  // ----- exercises -----
-  function exercise() {
-    if (st.ex >= L.exercises.length) {
+  // ----- warm-up: right or wrong? -----
+  function warmUp() {
+    if (st.wu >= warm.length) {
       st.step++;
       return render();
     }
-    const x = L.exercises[st.ex];
+    const w = warm[st.wu];
+    frame(`<div class="ex-count mono label">ISINMA ${st.wu + 1} / ${warm.length} · DOĞRU ${st.wuRight}</div>
+      <p class="muted small">Bu cümle doğru mu?</p>
+      <div class="q-card"><p class="q-en">${esc(w.s)}</p></div>
+      <div class="two"><button class="opt tf" data-v="0">${icon.x}Yanlış</button><button class="opt tf" data-v="1">${icon.check}Doğru</button></div>
+      <div id="fb"></div>`, 'Sonraki', true);
+    $('#next').onclick = () => {
+      st.wu++;
+      warmUp();
+    };
+    $$('.tf').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const ok = (b.dataset.v === '1') === w.ok;
+          if (ok) st.wuRight++;
+          b.classList.add(ok ? 'right' : 'wrong');
+          $$('.tf').forEach((x) => (x.disabled = true));
+          $('#fb').innerHTML = `<div class="feedback ${ok ? 'ok' : 'no'}"><b>${ok ? 'Bildin!' : 'Olmadı.'}</b><div>Bu cümle ${w.ok ? '<b>doğru</b>' : `<b>yanlış</b>. Doğrusu: <b class="accent-text">${esc(w.fix)}</b>`}</div>${w.note ? `<div class="small">${esc(w.note)}</div>` : ''}</div>`;
+          $('#next').disabled = false;
+        })
+    );
+  }
+
+  // ----- exercises -----
+  function exercise() {
+    if (st.ex >= exercises.length) {
+      st.step++;
+      return render();
+    }
+    const x = exercises[st.ex];
     st.answered = false;
-    const head = `<div class="ex-count mono label">SORU ${st.ex + 1} / ${L.exercises.length} · DOĞRU ${st.right}</div>`;
+    const head = `<div class="ex-count mono label">SORU ${st.ex + 1} / ${exercises.length} · DOĞRU ${st.right}</div>`;
     const qHtml = (q) => esc(q).replace('___', '<span class="gap">_____</span>');
     let body = '';
     if (x.t === 'choice') body = `<div class="q-card"><p class="q-en">${qHtml(x.q)}</p></div><div class="opts">${x.opts.map((o, i) => `<button class="opt" data-o="${i}">${esc(o)}</button>`).join('')}</div>`;
@@ -235,7 +275,7 @@ export function lessonView(id) {
     voice?.destroy();
     app.innerHTML = `<main class="screen lesson">
       ${topbar(T.title, 'DERS SONU', '#lessons')}
-      <div class="steps">${STEPS.map((_, i) => `<span class="${i < 5 ? 'done' : 'now'}"></span>`).join('')}</div>
+      <div class="steps">${STEPS.map((_, i) => `<span class="${i < STEPS.length - 1 ? 'done' : 'now'}"></span>`).join('')}</div>
       <section class="stamp">
         <div class="mono label dark">ALIŞTIRMALAR</div>
         <div class="level-big">${st.right}/${n}</div>
@@ -253,7 +293,7 @@ export function lessonView(id) {
       <div class="two"><button class="btn-ghost" id="again">Dersi tekrarla</button><a class="btn-accent" href="#lessons">Derslere dön</a></div>
     </main>`;
     $('#again').onclick = () => {
-      Object.assign(st, { step: 0, ex: 0, right: 0, speakOk: null });
+      Object.assign(st, { step: 0, ex: 0, right: 0, speakOk: null, wu: 0, wuRight: 0 });
       render();
     };
   }
