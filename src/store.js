@@ -1,0 +1,80 @@
+// Local storage helpers. Everything stays on the phone.
+const KEY = 'ip:v1';
+
+const defaults = {
+  apiKey: '',
+  speechRate: 0.95,
+  streakDays: [],          // ISO dates the user practised
+  completed: {},           // scenarioId -> { times, lastScore }
+  marked: {},              // word -> { word, meaning, example, source, addedAt, seen, correct }
+  mistakes: [],            // { original, better, note, scenarioId, at }
+  readProgress: {},        // textId -> { done: bool }
+  lookups: {},             // cached online lookups: word -> { meaning, example }
+};
+
+let state = load();
+
+function load() {
+  try {
+    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+  } catch {
+    return { ...defaults };
+  }
+}
+
+export function get() {
+  return state;
+}
+
+export function update(fn) {
+  fn(state);
+  localStorage.setItem(KEY, JSON.stringify(state));
+}
+
+export function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function markPractice() {
+  update((s) => {
+    const t = today();
+    if (!s.streakDays.includes(t)) s.streakDays.push(t);
+    s.streakDays = s.streakDays.slice(-60);
+  });
+}
+
+export function streak() {
+  const days = new Set(state.streakDays);
+  let n = 0;
+  const d = new Date();
+  // Today not practised yet still keeps yesterday's streak alive.
+  if (!days.has(fmt(d))) d.setDate(d.getDate() - 1);
+  while (days.has(fmt(d))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
+function fmt(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function markWord(entry) {
+  update((s) => {
+    const k = entry.word.toLowerCase();
+    if (!s.marked[k]) s.marked[k] = { seen: 0, correct: 0, addedAt: Date.now(), ...entry };
+    else Object.assign(s.marked[k], entry);
+  });
+}
+
+export function unmarkWord(word) {
+  update((s) => {
+    delete s.marked[word.toLowerCase()];
+  });
+}
+
+export function isMarked(word) {
+  return !!state.marked[word.toLowerCase()];
+}
