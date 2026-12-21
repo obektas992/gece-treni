@@ -74,3 +74,5 @@ export function speak(text, { rate } = {}) {
 export function stopSpeaking() {
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
+
+export const ready = Promise.resolve();

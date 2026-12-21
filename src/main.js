@@ -13,7 +13,9 @@ import { scenarios, getScenario } from './data/scenarios.js';
 import { texts, getText, readingMinutes } from './data/texts.js';
 import { phraseOfDay } from './data/phrases.js';
 import { chatTurn, feedback, lookup, NoKeyError } from './ai.js';
-import { canListen, createListener, speak, stopSpeaking } from './speech.js';
+import { canListen, createListener, speak, stopSpeaking, ready } from './speech.js';
+
+const ARTIFACT = __ARTIFACT__;
 
 const app = document.getElementById('app');
 let cleanup = null;
@@ -45,14 +47,14 @@ function nav(active) {
   const item = (hash, ic, label, key) =>
     `<a href="${hash}" class="nav-item${active === key ? ' on' : ''}">${ic}<span>${label}</span></a>`;
   return `<nav class="nav">
-    ${item('#/', icon.home, 'Rota', 'home')}
-    ${item('#/talk', icon.mic, 'Konuş', 'talk')}
-    ${item('#/read', icon.book, 'Oku', 'read')}
-    ${item('#/words', icon.words, 'Kelimeler', 'words')}
+    ${item('#home', icon.home, 'Rota', 'home')}
+    ${item('#talk', icon.mic, 'Konuş', 'talk')}
+    ${item('#read', icon.book, 'Oku', 'read')}
+    ${item('#words', icon.words, 'Kelimeler', 'words')}
   </nav>`;
 }
 
-function topbar(title, sub, backHash = '#/', right = '') {
+function topbar(title, sub, backHash = '#home', right = '') {
   return `<header class="topbar">
     <a href="${backHash}" class="icon-btn" aria-label="Geri">${icon.back}</a>
     <div class="topbar-title"><div class="t">${esc(title)}</div>${sub ? `<div class="mono sub">${esc(sub)}</div>` : ''}</div>
@@ -113,7 +115,7 @@ function homeView() {
       </div>
       <div class="head-right">
         <div class="chip accent">${icon.flame}<span>${store.streak()} gün</span></div>
-        <a href="#/settings" class="icon-btn" aria-label="Ayarlar">${icon.gear}</a>
+        <a href="#settings" class="icon-btn" aria-label="Ayarlar">${icon.gear}</a>
       </div>
     </div>
 
@@ -131,12 +133,12 @@ function homeView() {
       <div class="ticket-cut"></div>
       <div class="ticket-bottom">
         <div class="mono ticket-time">SÜRE<br><b>~${sc.minutes} dk</b></div>
-        <a class="btn-dark" href="#/chat/${sc.id}">${icon.mic}Konuşmaya başla</a>
+        <a class="btn-dark" href="#chat--${sc.id}">${icon.mic}Konuşmaya başla</a>
       </div>
     </section>
 
     <div class="tiles">
-      <a class="tile" href="#/read/${tx.id}">
+      <a class="tile" href="#read--${tx.id}">
         <div class="tile-top"><span class="ic coral">${icon.book}</span><span class="badge coral">ÇEVRİMDIŞI</span></div>
         <div class="tile-title">Okuma</div>
         <div class="tile-sub">Seviye ${tx.level} · “${esc(tx.title)}”</div>
@@ -148,14 +150,14 @@ function homeView() {
       </button>
     </div>
 
-    <a class="row-card" href="#/words">
+    <a class="row-card" href="#words">
       <div class="mono big accent-text">${nWords}</div>
       <div class="row-text">${nWords ? 'işaretli kelimen var. Tekrar etmek için dokun.' : 'Okurken bilmediğin kelimelere dokun, burada toplansın.'}</div>
       ${icon.chevron}
     </a>
 
-    ${!standalone ? `<div class="row-card subtle"><div class="row-text">Telefonda uygulama gibi açmak için: tarayıcı menüsünden <b>Ana ekrana ekle</b>. iPhone’da Paylaş düğmesinin içinde.</div></div>` : ''}
-    ${!s.apiKey ? `<a class="row-card warn" href="#/settings"><div class="row-text">Sesli sohbet için API anahtarını ekle. Okuma şimdiden çalışıyor.</div>${icon.chevron}</a>` : ''}
+    ${!standalone && !ARTIFACT ? `<div class="row-card subtle"><div class="row-text">Telefonda uygulama gibi açmak için: tarayıcı menüsünden <b>Ana ekrana ekle</b>. iPhone’da Paylaş düğmesinin içinde.</div></div>` : ''}
+    ${!s.apiKey && !ARTIFACT ? `<a class="row-card warn" href="#settings"><div class="row-text">Sesli sohbet için API anahtarını ekle. Okuma şimdiden çalışıyor.</div>${icon.chevron}</a>` : ''}
     <div class="nav-space"></div>
   </main>${nav('home')}
   <dialog class="sheet" id="phrase-sheet">
@@ -192,7 +194,7 @@ function talkView() {
           const st = done[s.id] ? 'done' : s.id === cur.id ? 'now' : 'todo';
           return `<li class="line-item ${st}">
           <span class="dot"></span>
-          <a href="#/chat/${s.id}" class="line-card">
+          <a href="#chat--${s.id}" class="line-card">
             <div class="line-top"><span class="t">${esc(s.title)}</span><span class="mono lv">${esc(s.level)}</span></div>
             <div class="muted small">${esc(s.brief)}</div>
             ${done[s.id] ? `<div class="mono small accent-text">TAMAMLANDI · PUAN ${done[s.id].lastScore}/5</div>` : ''}
@@ -207,7 +209,7 @@ function talkView() {
 // ---------- CHAT ----------
 function chatView(id) {
   const sc = getScenario(id);
-  if (!sc) return go('#/talk');
+  if (!sc) return go('#talk');
 
   const st = {
     history: [{ role: 'assistant', text: sc.opening }],
@@ -222,7 +224,7 @@ function chatView(id) {
   };
 
   app.innerHTML = `<main class="screen chat">
-    ${topbar(sc.title, `${sc.partner.name.toUpperCase()} · ${sc.level}`, '#/talk', '<div class="mono accent-text" id="timer">00:00</div>')}
+    ${topbar(sc.title, `${sc.partner.name.toUpperCase()} · ${sc.level}`, '#talk', '<div class="mono accent-text" id="timer">00:00</div>')}
     <div class="goals" id="goals"></div>
     <div class="goal-text muted small" id="goal-text"></div>
     <div class="msgs" id="msgs"></div>
@@ -237,12 +239,12 @@ function chatView(id) {
         <button class="ghost-btn" id="hint-btn" aria-label="İpucu göster">${icon.bulb}</button>
         <div class="ptt-wrap">
           <div class="ring" id="ring"></div>
-          <button class="ptt" id="ptt" aria-label="Basılı tut ve konuş">${icon.mic}</button>
+          <button class="ptt" id="ptt" aria-label="Konuş">${icon.mic}</button>
         </div>
         <button class="ghost-btn" id="end-btn" aria-label="Bitir ve geri bildirim al">${icon.check}</button>
       </div>
       <div class="dock-foot">
-        <span class="mono label">${canListen ? 'BASILI TUT · KONUŞ · BIRAK' : 'BU TARAYICIDA SES TANIMA YOK · YAZARAK DEVAM'}</span>
+        <span class="mono label">${canListen ? (ARTIFACT ? 'DOKUN · KONUŞ · TEKRAR DOKUN' : 'BASILI TUT · KONUŞ · BIRAK') : 'BU TARAYICIDA SES TANIMA YOK · YAZARAK DEVAM'}</span>
         <button class="link-btn" id="kb-btn">${icon.keyboard}<span>Yaz</span></button>
       </div>
     </div>
@@ -355,10 +357,15 @@ function chatView(id) {
   const endTalk = () => {
     if (st.status === 'listening') listener.stop();
   };
-  ptt.addEventListener('pointerdown', startTalk);
-  ptt.addEventListener('pointerup', endTalk);
-  ptt.addEventListener('pointercancel', endTalk);
-  ptt.addEventListener('pointerleave', endTalk);
+  if (ARTIFACT) {
+    // Tap to start, tap again to send: the dictation service needs a real click to start.
+    ptt.addEventListener('click', (e) => (st.status === 'listening' ? endTalk() : startTalk(e)));
+  } else {
+    ptt.addEventListener('pointerdown', startTalk);
+    ptt.addEventListener('pointerup', endTalk);
+    ptt.addEventListener('pointercancel', endTalk);
+    ptt.addEventListener('pointerleave', endTalk);
+  }
   ptt.addEventListener('contextmenu', (e) => e.preventDefault());
   if (!listener) ptt.onclick = () => ((st.typing = true), render(), $('#type-input').focus());
 
@@ -381,7 +388,7 @@ function chatView(id) {
 
   async function finish() {
     const userLines = st.history.filter((m) => m.role === 'user').length;
-    if (userLines === 0) return go('#/talk');
+    if (userLines === 0) return go('#talk');
     stopSpeaking();
     clearInterval(timer);
     feedbackView(sc, st.history);
@@ -399,7 +406,7 @@ function chatView(id) {
 // ---------- FEEDBACK ----------
 async function feedbackView(sc, history) {
   app.innerHTML = `<main class="screen">
-    ${topbar('Yolculuk raporu', sc.title.toUpperCase(), '#/talk')}
+    ${topbar('Yolculuk raporu', sc.title.toUpperCase(), '#talk')}
     <div class="center-load"><div class="spinner"></div><p class="muted">Konuşman inceleniyor…</p></div>
   </main>`;
   let fb;
@@ -419,7 +426,7 @@ async function feedbackView(sc, history) {
     s.mistakes = s.mistakes.slice(-40);
   });
 
-  $('.screen').innerHTML = `${topbar('Yolculuk raporu', sc.title.toUpperCase(), '#/talk')}
+  $('.screen').innerHTML = `${topbar('Yolculuk raporu', sc.title.toUpperCase(), '#talk')}
     <section class="report">
       <div class="stamp">
         <div class="mono label dark">PUAN</div>
@@ -449,8 +456,8 @@ async function feedbackView(sc, history) {
       }
       <div class="tip">${icon.bulb}<span>${esc(fb.next_tip_tr)}</span></div>
       <div class="two">
-        <a class="btn-ghost" href="#/chat/${sc.id}">Tekrar konuş</a>
-        <a class="btn-accent" href="#/">Rotaya dön</a>
+        <a class="btn-ghost" href="#chat--${sc.id}">Tekrar konuş</a>
+        <a class="btn-accent" href="#home">Rotaya dön</a>
       </div>
     </section>`;
   $$('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
@@ -475,7 +482,7 @@ function readListView() {
     <div class="list">
       ${texts
         .map(
-          (t) => `<a class="list-card ${t.id === next.id ? 'next' : ''}" href="#/read/${t.id}">
+          (t) => `<a class="list-card ${t.id === next.id ? 'next' : ''}" href="#read--${t.id}">
           <div class="lvl mono">S${t.level}</div>
           <div class="grow"><div class="t">${esc(t.title)}</div><div class="muted small">${readingMinutes(t)} dk okuma${t.id === next.id ? ' · sıradaki' : ''}</div></div>
           ${prog[t.id]?.done ? `<span class="accent-text">${icon.check}</span>` : icon.chevron}
@@ -508,7 +515,7 @@ function splitWords(s) {
 
 function readerView(id) {
   const t = getText(id);
-  if (!t) return go('#/read');
+  if (!t) return go('#read');
   const glossary = Object.fromEntries(Object.entries(t.glossary).map(([k, v]) => [k.toLowerCase(), v]));
   let reading = false;
 
@@ -528,7 +535,7 @@ function readerView(id) {
 
   app.innerHTML = `<main class="screen reader">
     <header class="topbar">
-      <a href="#/read" class="icon-btn" aria-label="Geri">${icon.back}</a>
+      <a href="#read" class="icon-btn" aria-label="Geri">${icon.back}</a>
       <div class="topbar-title"><div class="mono sub">SEVİYE ${t.level} · ${readingMinutes(t)} DK OKUMA</div></div>
       <span class="badge coral">${icon.download}ÇEVRİMDIŞI</span>
     </header>
@@ -594,7 +601,7 @@ function readerView(id) {
 
     draw(entry ? null : 'loading');
     if (!sheet.open) sheet.showModal();
-    if (!entry && navigator.onLine && store.get().apiKey) {
+    if (!entry && navigator.onLine && (ARTIFACT || store.get().apiKey)) {
       try {
         const r = await lookup(el.textContent, sentence);
         entry = { meaning: r.meaning_tr, example: r.example };
@@ -642,7 +649,7 @@ function readerView(id) {
     store.markPractice();
     const nxt = texts[texts.findIndex((x) => x.id === t.id) + 1];
     toast(nxt ? `Harika! Sıradaki: ${nxt.title}` : 'Harika! Tüm metinleri bitirdin.');
-    go(nxt ? `#/read/${nxt.id}` : '#/read');
+    go(nxt ? `#read--${nxt.id}` : '#read');
   };
 
   cleanup = () => {
@@ -687,7 +694,7 @@ function wordsView() {
         </div>`
             )
             .join('')}</div>`
-        : `<div class="empty">${icon.book}<p>Henüz kelime yok. Bir metin aç ve bilmediğin kelimeye dokun.</p><a class="btn-accent" href="#/read">Okumaya başla</a></div>`
+        : `<div class="empty">${icon.book}<p>Henüz kelime yok. Bir metin aç ve bilmediğin kelimeye dokun.</p><a class="btn-accent" href="#read">Okumaya başla</a></div>`
     }
     <div class="nav-space"></div>
   </main>${nav('words')}`;
@@ -705,11 +712,11 @@ function wordsView() {
 function settingsView() {
   const s = store.get();
   app.innerHTML = `<main class="screen">
-    ${topbar('Ayarlar', '', '#/')}
+    ${topbar('Ayarlar', '', '#home')}
     <section class="form">
       <label class="field"><span>Adın</span><input id="name" value="${esc(s.name || '')}" autocomplete="given-name"></label>
-      <label class="field"><span>Claude API anahtarı</span><input id="key" type="password" value="${esc(s.apiKey)}" placeholder="sk-ant-…" autocomplete="off"></label>
-      <p class="muted small">Sesli sohbet ve geri bildirim için gerekiyor. Anahtar yalnızca bu telefonda saklanır. Anahtarı <b>console.anthropic.com</b> adresinde, API Keys bölümünden alabilirsin.</p>
+      ${ARTIFACT ? '<p class="muted small">Bu deneme sürümünde sohbet doğrudan Claude hesabınla çalışır, anahtar gerekmez.</p>' : `<label class="field"><span>Claude API anahtarı</span><input id="key" type="password" value="${esc(s.apiKey)}" placeholder="sk-ant-…" autocomplete="off"></label>
+      <p class="muted small">Sesli sohbet ve geri bildirim için gerekiyor. Anahtar yalnızca bu telefonda saklanır. Anahtarı <b>console.anthropic.com</b> adresinde, API Keys bölümünden alabilirsin.</p>`}
       <label class="field"><span>Konuşma hızı · <b id="rate-v">${s.speechRate.toFixed(2)}</b></span><input id="rate" type="range" min="0.6" max="1.2" step="0.05" value="${s.speechRate}"></label>
       <button class="btn-outline light" id="test">${icon.speaker}Sesi dene</button>
       <button class="btn-accent wide" id="save">Kaydet</button>
@@ -721,14 +728,19 @@ function settingsView() {
   $('#save').onclick = () => {
     store.update((st) => {
       st.name = $('#name').value.trim();
-      st.apiKey = $('#key').value.trim();
+      if ($('#key')) st.apiKey = $('#key').value.trim();
       st.speechRate = +$('#rate').value;
     });
     toast('Kaydedildi');
-    go('#/');
+    go('#home');
   };
+  let armed = false;
   $('#reset').onclick = () => {
-    if (!confirm('Tüm ilerleme ve kelimeler silinsin mi? API anahtarın kalır.')) return;
+    if (!armed) {
+      armed = true;
+      $('#reset span').textContent = 'Emin misin? Silmek için tekrar dokun';
+      return;
+    }
     store.update((st) => {
       st.streakDays = [];
       st.completed = {};
@@ -744,7 +756,7 @@ function settingsView() {
 function route() {
   cleanup?.();
   cleanup = null;
-  const [, view, arg] = (location.hash || '#/').split('/');
+  const [view, arg] = (location.hash.replace(/^#\/?/, '') || 'home').split(/--|\//);
   window.scrollTo(0, 0);
   if (view === 'talk') talkView();
   else if (view === 'chat') chatView(arg);
@@ -756,9 +768,10 @@ function route() {
 }
 
 window.addEventListener('hashchange', route);
-route();
+app.innerHTML = '<main class="screen"><div class="center-load"><div class="spinner"></div></div></main>';
+ready.finally(route);
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if (!ARTIFACT && 'serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('./sw.js');
   // Warm the offline cache with everything the first visit already loaded (scripts, styles, fonts).
   navigator.serviceWorker.ready.then(async () => {

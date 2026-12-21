@@ -28,7 +28,11 @@ export function get() {
 
 export function update(fn) {
   fn(state);
-  localStorage.setItem(KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    /* storage unavailable: keep in memory for this visit */
+  }
 }
 
 export function today() {
