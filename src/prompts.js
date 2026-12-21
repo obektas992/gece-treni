@@ -1,4 +1,5 @@
 // Shared prompt and schema definitions for both the API build and the artifact trial build.
+import { topics, topicIds } from './data/grammar.js';
 const PROFILE = `The learner is a Turkish native speaker at about B1 level who hasn't practised for a long time. They read well but freeze when speaking. They want practical, everyday English.`;
 
 const turnSchema = {
@@ -30,7 +31,7 @@ How to talk:
 - If the learner writes in Turkish or seems stuck, stay in character but make your next question simpler.
 - Do not correct them inside your reply. Corrections go only in "better" and "note_tr", and only for real mistakes or clearly unnatural phrasing.
 - Set "finished" to true once all goals are done and you have said a natural goodbye, or if the learner says goodbye.
-${recent ? `\nThe learner made these mistakes in earlier sessions. When it fits naturally, create a chance for them to use the correct form again:\n${recent}` : ''}`;
+${scenario.grammarFocus ? `\nThis is practice after a grammar lesson on: ${scenario.grammarFocus}. Ask questions that naturally make the learner use this structure. In "better" and "note_tr", pay special attention to this structure.\n` : ''}${recent ? `\nThe learner made these mistakes in earlier sessions. When it fits naturally, create a chance for them to use the correct form again:\n${recent}` : ''}`;
 
   const messages = history.map((m) => ({ role: m.role, content: m.text }));
   return { system, messages, schema: turnSchema };
@@ -49,8 +50,13 @@ const feedbackSchema = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['original', 'better', 'note_tr'],
-        properties: { original: { type: 'string' }, better: { type: 'string' }, note_tr: { type: 'string' } },
+        required: ['original', 'better', 'note_tr', 'topic'],
+        properties: {
+          original: { type: 'string' },
+          better: { type: 'string' },
+          note_tr: { type: 'string' },
+          topic: { type: 'string', enum: [...topicIds, 'vocabulary', 'other'], description: 'The grammar topic this mistake belongs to, or vocabulary/other.' },
+        },
       },
     },
     new_phrases: {
@@ -99,5 +105,54 @@ export function lookupSpec(word, sentence) {
     messages: [{ role: 'user', content: `Word: "${word}"\nSentence: "${sentence}"` }],
     schema: lookupSchema,
     maxTokens: 2000,
+  };
+}
+
+const TOPIC_LIST = topics.map((t) => `${t.id} (${t.title})`).join(', ');
+
+const checkSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['ok', 'better', 'note_tr'],
+  properties: {
+    ok: { type: 'boolean', description: 'True if the answer is correct and does the task, even if not perfect style.' },
+    better: { type: 'string', description: 'A corrected or more natural version, or empty string if it is already good.' },
+    note_tr: { type: 'string', description: 'One or two short Turkish sentences: what was good, and what to fix.' },
+  },
+};
+
+// Checks a learner's sentence after a grammar lesson: a translation or a short spoken answer.
+export function checkSpec({ focus, task, answer, reference }) {
+  return {
+    system: `You are a kind English teacher checking one answer from a learner. ${PROFILE}
+The lesson topic is: ${focus}. Judge mainly whether this structure is used correctly; be lenient with punctuation, capital letters and small speech-recognition slips. Accept any natural, correct answer, not only the reference.`,
+    messages: [{ role: 'user', content: `Task: ${task}\n${reference ? `Reference answer: ${reference}\n` : ''}Learner's answer: ${answer}` }],
+    schema: checkSchema,
+    maxTokens: 2000,
+  };
+}
+
+const rateSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['score', 'strengths_tr', 'weaknesses_tr', 'weak_topics', 'note_tr'],
+  properties: {
+    score: { type: 'integer', description: 'Speaking score 0-100 on this scale: 0-19 A1, 20-39 A2, 40-59 B1, 60-79 B2, 80-100 C1.' },
+    strengths_tr: { type: 'array', items: { type: 'string' }, description: 'Up to 2 strengths, Turkish, short.' },
+    weaknesses_tr: { type: 'array', items: { type: 'string' }, description: 'Up to 3 weaknesses, Turkish, short and concrete.' },
+    weak_topics: { type: 'array', items: { type: 'string', enum: topicIds }, description: 'Grammar topics where the learner made mistakes.' },
+    note_tr: { type: 'string', description: 'One encouraging Turkish sentence.' },
+  },
+};
+
+// Rates the speaking part of the placement test.
+export function rateSpec(items) {
+  const text = items.map((x, i) => `Q${i + 1}: ${x.en}\nA${i + 1}: ${x.answer || '(no answer)'}`).join('\n\n');
+  return {
+    system: `You are an experienced CEFR speaking examiner. Rate a learner's short spoken answers (transcribed by speech recognition, so ignore punctuation and small transcription slips). Judge range, accuracy, fluency and how fully they answered. Be fair, not generous. Grammar topics to choose from: ${TOPIC_LIST}.`,
+    messages: [{ role: 'user', content: text }],
+    schema: rateSchema,
+    effort: 'medium',
+    maxTokens: 6000,
   };
 }

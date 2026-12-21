@@ -21,53 +21,13 @@ import { texts, getText, readingMinutes } from './data/texts.js';
 import { phraseOfDay } from './data/phrases.js';
 import { chatTurn, feedback, lookup, NoKeyError } from './ai.js';
 import { canListen, createListener, speak, stopSpeaking, ready } from './speech.js';
+import { ARTIFACT, app, esc, $, $$, go, toast, errorText, nav, topbar } from './ui.js';
+import { testIntroView } from './view-test.js';
+import { lessonsView, lessonView, lessonScenario } from './view-lessons.js';
+import { profileView } from './view-profile.js';
+import { bumpTopic, nudgeSkill, recommendedLesson } from './progress.js';
 
-const ARTIFACT = __ARTIFACT__;
-
-const app = document.getElementById('app');
 let cleanup = null;
-
-// ---------- helpers ----------
-const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const $ = (sel, root = app) => root.querySelector(sel);
-const $$ = (sel, root = app) => [...root.querySelectorAll(sel)];
-const go = (hash) => (location.hash = hash);
-
-function toast(msg) {
-  const el = document.createElement('div');
-  el.className = 'toast';
-  el.textContent = msg;
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2600);
-}
-
-function errorText(e) {
-  if (e instanceof NoKeyError) return 'Sohbet için Ayarlar’dan API anahtarını eklemelisin.';
-  if (!navigator.onLine) return 'İnternet yok. Sohbet için bağlantı gerekiyor; okuma internetsiz çalışır.';
-  if (e?.status === 401) return 'API anahtarı geçersiz görünüyor. Ayarlar’dan kontrol et.';
-  if (e?.status === 429) return 'Çok sık istek gitti. Biraz bekleyip tekrar dene.';
-  return e?.message || 'Bir şeyler ters gitti.';
-}
-
-function nav(active) {
-  const item = (hash, ic, label, key) =>
-    `<a href="${hash}" class="nav-item${active === key ? ' on' : ''}">${ic}<span>${label}</span></a>`;
-  return `<nav class="nav">
-    ${item('#home', icon.home, 'Rota', 'home')}
-    ${item('#talk', icon.mic, 'Konuş', 'talk')}
-    ${item('#read', icon.book, 'Oku', 'read')}
-    ${item('#words', icon.words, 'Kelimeler', 'words')}
-  </nav>`;
-}
-
-function topbar(title, sub, backHash = '#home', right = '') {
-  return `<header class="topbar">
-    <a href="${backHash}" class="icon-btn" aria-label="Geri">${icon.back}</a>
-    <div class="topbar-title"><div class="t">${esc(title)}</div>${sub ? `<div class="mono sub">${esc(sub)}</div>` : ''}</div>
-    ${right}
-  </header>`;
-}
 
 function nextScenario() {
   const done = store.get().completed;
@@ -109,6 +69,7 @@ function homeView() {
   const d = new Date();
   const sc = nextScenario();
   const tx = nextText();
+  const rec = s.profile ? recommendedLesson() : null;
   const ph = [0, 1, 2].map((i) => phraseOfDay(i));
   const nWords = Object.keys(s.marked).length;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -143,6 +104,14 @@ function homeView() {
         <a class="btn-dark" href="#chat--${sc.id}">${icon.mic}Konuşmaya başla</a>
       </div>
     </section>
+
+    ${
+      !s.profile
+        ? `<a class="row-card accent-card" href="#test"><span class="ic accent">${icon.target}</span><div class="row-text"><b>Seviyeni ölç</b><br><span class="small">15 dakikalık sınav; güçlü ve zayıf yönlerini bulup derslerini ona göre seçeyim.</span></div>${icon.chevron}</a>`
+        : rec
+          ? `<a class="row-card accent-card" href="#lesson--${rec.id}"><span class="ic accent">${icon.cap}</span><div class="row-text"><span class="mono label">BUGÜNÜN DERSİ · ${s.profile.level}</span><br><b>${esc(rec.title)}</b></div>${icon.chevron}</a>`
+          : ''
+    }
 
     <div class="tiles">
       <a class="tile" href="#read--${tx.id}">
@@ -215,7 +184,7 @@ function talkView() {
 
 // ---------- CHAT ----------
 function chatView(id) {
-  const sc = getScenario(id);
+  const sc = typeof id === 'object' ? id : getScenario(id);
   if (!sc) return go('#talk');
 
   const st = {
@@ -231,7 +200,7 @@ function chatView(id) {
   };
 
   app.innerHTML = `<main class="screen chat">
-    ${topbar(sc.title, `${sc.partner.name.toUpperCase()} · ${sc.level}`, '#talk', '<div class="mono accent-text" id="timer">00:00</div>')}
+    ${topbar(sc.title, `${sc.partner.name.toUpperCase()} · ${sc.level}`, sc.back || '#talk', '<div class="mono accent-text" id="timer">00:00</div>')}
     <div class="goals" id="goals"></div>
     <div class="goal-text muted small" id="goal-text"></div>
     <div class="msgs" id="msgs"></div>
@@ -395,7 +364,7 @@ function chatView(id) {
 
   async function finish() {
     const userLines = st.history.filter((m) => m.role === 'user').length;
-    if (userLines === 0) return go('#talk');
+    if (userLines === 0) return go(sc.back || '#talk');
     stopSpeaking();
     clearInterval(timer);
     feedbackView(sc, st.history);
@@ -413,7 +382,7 @@ function chatView(id) {
 // ---------- FEEDBACK ----------
 async function feedbackView(sc, history) {
   app.innerHTML = `<main class="screen">
-    ${topbar('Yolculuk raporu', sc.title.toUpperCase(), '#talk')}
+    ${topbar('Yolculuk raporu', sc.title.toUpperCase(), sc.back || '#talk')}
     <div class="center-load"><div class="spinner"></div><p class="muted">Konuşman inceleniyor…</p></div>
   </main>`;
   let fb;
@@ -432,8 +401,12 @@ async function feedbackView(sc, history) {
     fb.corrections.forEach((c) => s.mistakes.push({ ...c, scenarioId: sc.id, at: Date.now() }));
     s.mistakes = s.mistakes.slice(-40);
   });
+  // Every correction counts against its grammar topic; a clean lesson chat counts for it.
+  fb.corrections.forEach((c) => bumpTopic(c.topic, -8));
+  if (sc.topic && !fb.corrections.some((c) => c.topic === sc.topic)) bumpTopic(sc.topic, 6);
+  nudgeSkill('speaking', score * 18, 0.12);
 
-  $('.screen').innerHTML = `${topbar('Yolculuk raporu', sc.title.toUpperCase(), '#talk')}
+  $('.screen').innerHTML = `${topbar('Yolculuk raporu', sc.title.toUpperCase(), sc.back || '#talk')}
     <section class="report">
       <div class="stamp">
         <div class="mono label dark">PUAN</div>
@@ -463,7 +436,7 @@ async function feedbackView(sc, history) {
       }
       <div class="tip">${icon.bulb}<span>${esc(fb.next_tip_tr)}</span></div>
       <div class="two">
-        <a class="btn-ghost" href="#chat--${sc.id}">Tekrar konuş</a>
+        <a class="btn-ghost" href="${sc.hash || `#chat--${sc.id}`}">Tekrar konuş</a>
         <a class="btn-accent" href="#home">Rotaya dön</a>
       </div>
     </section>`;
@@ -704,7 +677,7 @@ function wordsView() {
         : `<div class="empty">${icon.book}<p>Henüz kelime yok. Bir metin aç ve bilmediğin kelimeye dokun.</p><a class="btn-accent" href="#read">Okumaya başla</a></div>`
     }
     <div class="nav-space"></div>
-  </main>${nav('words')}`;
+  </main>${nav('profile')}`;
   $$('[data-say]').forEach((b) => (b.onclick = () => speak(b.dataset.say)));
   $$('[data-del]').forEach(
     (b) =>
@@ -719,7 +692,7 @@ function wordsView() {
 function settingsView() {
   const s = store.get();
   app.innerHTML = `<main class="screen">
-    ${topbar('Ayarlar', '', '#home')}
+    ${topbar('Ayarlar', '', '#profile')}
     <section class="form">
       <label class="field"><span>Adın</span><input id="name" value="${esc(s.name || '')}" autocomplete="given-name"></label>
       ${ARTIFACT ? '<p class="muted small">Bu deneme sürümünde sohbet doğrudan Claude hesabınla çalışır, anahtar gerekmez.</p>' : `<label class="field"><span>Claude API anahtarı</span><input id="key" type="password" value="${esc(s.apiKey)}" placeholder="sk-ant-…" autocomplete="off"></label>
@@ -754,6 +727,9 @@ function settingsView() {
       st.marked = {};
       st.mistakes = [];
       st.readProgress = {};
+      st.profile = null;
+      st.topics = {};
+      st.lessonsDone = {};
     });
     toast('Sıfırlandı');
   };
@@ -770,6 +746,11 @@ function route() {
   else if (view === 'read' && arg) readerView(arg);
   else if (view === 'read') readListView();
   else if (view === 'words') wordsView();
+  else if (view === 'test') cleanup = testIntroView() || null;
+  else if (view === 'lessons') lessonsView();
+  else if (view === 'lesson') cleanup = lessonView(arg) || null;
+  else if (view === 'lchat') chatView(lessonScenario(arg));
+  else if (view === 'profile') profileView();
   else if (view === 'settings') settingsView();
   else homeView();
 }

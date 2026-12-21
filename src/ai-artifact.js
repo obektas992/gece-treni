@@ -1,7 +1,7 @@
 // Trial build that runs inside a Claude artifact: Claude is reached through the page's
 // `sample` capability, so no API key is needed.
 import { get } from './store.js';
-import { turnSpec, feedbackSpec, lookupSpec } from './prompts.js';
+import { turnSpec, feedbackSpec, lookupSpec, checkSpec, rateSpec } from './prompts.js';
 
 export class NoKeyError extends Error {}
 
@@ -41,4 +41,12 @@ export async function feedback(scenario, history) {
 
 export async function lookup(word, sentence) {
   return ask(lookupSpec(word, sentence));
+}
+
+export async function checkAnswer(opts) {
+  return ask(checkSpec(opts));
+}
+
+export async function rateSpeaking(items) {
+  return ask({ ...rateSpec(items), tier: 'complex' });
 }

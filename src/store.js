@@ -10,6 +10,9 @@ const defaults = {
   mistakes: [],            // { original, better, note, scenarioId, at }
   readProgress: {},        // textId -> { done: bool }
   lookups: {},             // cached online lookups: word -> { meaning, example }
+  profile: null,           // { level, testedAt, skills: {speaking, listening, reading, vocab, grammar}, estimated: [skill] }
+  topics: {},              // grammar topicId -> { score 0-100, seen, lastSeen }
+  lessonsDone: {},         // topicId -> { at, pct, times }
 };
 
 let state = load();
