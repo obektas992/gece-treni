@@ -7,12 +7,14 @@ import { checkAnswer } from './ai.js';
 import * as store from './store.js';
 import { units, topics, lessons, getTopic } from './data/grammar.js';
 import { setTopic, nudgeSkill, recommendedLesson } from './progress.js';
+import { listenResume } from './view-listen.js';
 
 // ---------- list ----------
 export function lessonsView() {
   const s = store.get();
   const rec = recommendedLesson();
   const ready = topics.filter((t) => lessons[t.id]).length;
+  const lr = listenResume();
   app.innerHTML = `<main class="screen">
     <div class="page-head"><div class="mono label">GRAMER HATTI · ${ready}/${topics.length} DERS HAZIR</div><h1>Dersler</h1></div>
     ${
@@ -22,20 +24,21 @@ export function lessonsView() {
           ? `<a class="ticket mini" href="#lesson--${rec.id}"><div class="ticket-top"><div class="mono ticket-meta"><span>SANA ÖNERİLEN</span><span>${rec.level}</span></div><h2>${esc(rec.title)}</h2><p>${rec.score != null ? `Bu konudaki puanın ${rec.score}/100. Bir tur yapalım.` : 'Henüz denenmedi. Başlamak için iyi bir yer.'}</p></div></a>`
           : ''
     }
+    <a class="row-card listen-card" href="#listen"><span class="ic accent">${icon.speaker}</span><div class="row-text"><b>${lr ? 'Sesli derslere devam et' : 'Baştan sona dinle'}</b><br><span class="small">${lr ? `${lr.level} · ${esc(lr.title)} · ${lr.heard}/${ready} ders dinlendi` : `A1'den C2'ye ${ready} ders: Türkçe anlatım, İngilizce örnekler.`}</span></div>${icon.play}</a>
     ${units
       .map((u, ui) => {
         const list = topics.filter((t) => t.unit === u.id);
-        return `<section class="unit"><div class="unit-head"><span class="mono accent-text">HAT ${ui + 1}</span><span>${esc(u.title)}</span></div>
+        return `<section class="unit"><div class="unit-head"><span class="mono accent-text">${u.id}</span><span>${esc(u.title)}</span></div>
         ${list
           .map((t) => {
             const has = !!lessons[t.id];
             const sc = s.topics[t.id]?.score;
             const done = s.lessonsDone[t.id];
             return has
-              ? `<a class="lesson-row" href="#lesson--${t.id}">
+              ? `<div class="lesson-line"><a class="lesson-row" href="#lesson--${t.id}">
                   <span class="ldot ${done ? 'done' : sc != null && sc < 50 ? 'weak' : ''}"></span>
                   <span class="grow"><span class="lr-title">${esc(t.title)}</span>${sc != null ? `<span class="mini-bar"><i style="width:${sc}%"></i></span>` : ''}</span>
-                  <span class="badge">${t.level}</span>${icon.chevron}</a>`
+                  ${icon.chevron}</a><a class="round-btn sm listen-btn" href="#listen--${t.id}" aria-label="${esc(t.title)} dersini dinle">${icon.speaker}</a></div>`
               : `<div class="lesson-row locked"><span class="ldot"></span><span class="grow"><span class="lr-title">${esc(t.title)}</span></span><span class="mono small muted">yakında</span></div>`;
           })
           .join('')}</section>`;
@@ -92,7 +95,8 @@ export function lessonView(id) {
             ([who, line]) => `<button class="scene-line ${who === 'A' ? 'a' : 'b'}" data-say="${esc(line)}"><span class="mono">${who}</span><span>${esc(line)}</span></button>`
           )
           .join('')}</div>
-        <button class="btn-ghost" id="play-all">${icon.play}Hepsini dinle</button>`);
+        <button class="btn-ghost" id="play-all">${icon.play}Hepsini dinle</button>
+        <a class="link-btn center" href="#listen--${id}">${icon.speaker}<span>Bu dersi sesli dinle</span></a>`);
       $('#play-all').onclick = async () => {
         for (const [, line] of L.scene) await speak(line);
       };

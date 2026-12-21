@@ -44,8 +44,13 @@ export function createListener({ onInterim, onFinal, onError }) {
 }
 
 let voice = null;
+let trVoice = null;
 function pickVoice() {
   const voices = speechSynthesis.getVoices();
+  trVoice =
+    voices.find((v) => /^tr/i.test(v.lang) && /natural|neural|premium|enhanced|google/i.test(v.name)) ||
+    voices.find((v) => /^tr/i.test(v.lang)) ||
+    null;
   voice =
     voices.find((v) => /en-(US|GB)/.test(v.lang) && /natural|neural|premium|enhanced|samantha|google/i.test(v.name)) ||
     voices.find((v) => /^en-(US|GB)/.test(v.lang)) ||
@@ -57,13 +62,15 @@ if ('speechSynthesis' in window) {
   speechSynthesis.onvoiceschanged = pickVoice;
 }
 
-export function speak(text, { rate } = {}) {
+// lang: 'en' (default) or 'tr' for Turkish narration in audio lessons.
+export function speak(text, { rate, lang = 'en' } = {}) {
   if (!('speechSynthesis' in window) || !text) return Promise.resolve();
   speechSynthesis.cancel();
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = voice?.lang || 'en-US';
-    if (voice) u.voice = voice;
+    const v = lang === 'tr' ? trVoice : voice;
+    u.lang = v?.lang || (lang === 'tr' ? 'tr-TR' : 'en-US');
+    if (v) u.voice = v;
     u.rate = rate ?? get().speechRate;
     u.onend = resolve;
     u.onerror = resolve;

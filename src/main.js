@@ -24,6 +24,7 @@ import { canListen, createListener, speak, stopSpeaking, ready } from './speech.
 import { ARTIFACT, app, esc, $, $$, go, toast, errorText, nav, topbar } from './ui.js';
 import { testIntroView } from './view-test.js';
 import { lessonsView, lessonView, lessonScenario } from './view-lessons.js';
+import { listenView } from './view-listen.js';
 import { profileView } from './view-profile.js';
 import { bumpTopic, nudgeSkill, recommendedLesson } from './progress.js';
 import { reviewView } from './view-review.js';
@@ -798,6 +799,7 @@ function route() {
   else if (view === 'test') cleanup = testIntroView() || null;
   else if (view === 'lessons') lessonsView();
   else if (view === 'lesson') cleanup = lessonView(arg) || null;
+  else if (view === 'listen') cleanup = listenView(arg) || null;
   else if (view === 'lchat') chatView(lessonScenario(arg));
   else if (view === 'profile') profileView();
   else if (view === 'review') cleanup = reviewView() || null;

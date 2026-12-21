@@ -58,12 +58,12 @@ export function createListener({ onInterim, onFinal, onError }) {
   };
 }
 
-function browserSpeak(text, rate) {
+function browserSpeak(text, rate, lang) {
   if (!('speechSynthesis' in window)) return Promise.resolve();
   speechSynthesis.cancel();
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US';
+    u.lang = lang === 'tr' ? 'tr-TR' : 'en-US';
     u.rate = rate;
     u.onend = resolve;
     u.onerror = resolve;
@@ -71,11 +71,11 @@ function browserSpeak(text, rate) {
   });
 }
 
-export function speak(text, { rate } = {}) {
+export function speak(text, { rate, lang = 'en' } = {}) {
   if (!text) return Promise.resolve();
   const r = Math.min(1.5, Math.max(0.7, rate ?? get().speechRate));
-  if (tts) return tts.speak(text, { rate: r, language: 'en', voice: 'airy' }).catch(() => {});
-  return browserSpeak(text, r);
+  if (tts) return tts.speak(text, { rate: r, language: lang, voice: 'airy' }).catch(() => {});
+  return browserSpeak(text, r, lang);
 }
 
 export function stopSpeaking() {

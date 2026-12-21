@@ -1,38 +1,8 @@
 // Grammar curriculum. `topics` is the full map (used by the test and the profile);
 // `lessons` holds the lessons that are written so far.
-export const units = [
-  { id: 'u1', title: 'Şimdi ve alışkanlıklar' },
-  { id: 'u2', title: 'Geçmiş' },
-  { id: 'u3', title: 'Geçmiş ve şimdi bağlantısı' },
-  { id: 'u4', title: 'Gelecek' },
-  { id: 'u5', title: 'Modallar' },
-  { id: 'u6', title: 'Koşul cümleleri' },
-  { id: 'u7', title: 'Cümle yapıları' },
-  { id: 'u8', title: 'Detaylar' },
-];
+import { units, topics } from './curriculum.js';
 
-export const topics = [
-  { id: 'present', unit: 'u1', title: 'Present simple ve continuous', level: 'A2' },
-  { id: 'questions', unit: 'u1', title: 'Soru kurma', level: 'A2' },
-  { id: 'past-simple', unit: 'u2', title: 'Past simple', level: 'A2' },
-  { id: 'past-continuous', unit: 'u2', title: 'Past continuous', level: 'B1' },
-  { id: 'used-to', unit: 'u2', title: 'Used to', level: 'B1' },
-  { id: 'present-perfect', unit: 'u3', title: 'Present perfect', level: 'B1' },
-  { id: 'perfect-vs-past', unit: 'u3', title: 'Present perfect mi, past simple mı?', level: 'B1' },
-  { id: 'future', unit: 'u4', title: 'Will, going to ve plan', level: 'B1' },
-  { id: 'modals', unit: 'u5', title: 'Should, must, have to', level: 'B1' },
-  { id: 'possibility', unit: 'u5', title: 'Might, may, could (olasılık)', level: 'B1' },
-  { id: 'conditionals', unit: 'u6', title: 'First ve second conditional', level: 'B1' },
-  { id: 'wish', unit: 'u6', title: 'Wish ve third conditional', level: 'B2' },
-  { id: 'passive', unit: 'u7', title: 'Passive', level: 'B1' },
-  { id: 'relative', unit: 'u7', title: 'Relative clauses (who, which, that)', level: 'B1' },
-  { id: 'reported', unit: 'u7', title: 'Reported speech', level: 'B2' },
-  { id: 'articles', unit: 'u8', title: 'A, an, the', level: 'A2' },
-  { id: 'gerund-inf', unit: 'u8', title: 'Gerund mı, infinitive mi?', level: 'B1' },
-  { id: 'prepositions', unit: 'u8', title: 'In, on, at ve diğer edatlar', level: 'A2' },
-  { id: 'comparatives', unit: 'u8', title: 'Karşılaştırma', level: 'A2' },
-  { id: 'phrasal', unit: 'u8', title: 'Günlük phrasal verbs', level: 'B1' },
-];
+export { units, topics };
 
 export const topicIds = topics.map((t) => t.id);
 export const getTopic = (id) => topics.find((t) => t.id === id);
@@ -244,4 +214,7 @@ export const lessons = {
 };
 
 import { more } from './lessons2.js';
-Object.assign(lessons, more);
+import { a1a2 } from './lessons-a.js';
+import { b1b2 } from './lessons-b.js';
+import { c1c2 } from './lessons-c.js';
+Object.assign(lessons, more, a1a2, b1b2, c1c2);

@@ -50,8 +50,8 @@ export const vocab = [
 
 // Choose the correct form. Each item feeds the topic score in the profile.
 export const grammar = [
-  { lv: 0, topic: 'present', q: 'I ___ a teacher.', opts: ['am', 'is', 'are', 'be'], a: 0 },
-  { lv: 0, topic: 'present', q: 'They ___ from Turkey.', opts: ['is', 'am', 'are', 'be'], a: 2 },
+  { lv: 0, topic: 'be', q: 'I ___ a teacher.', opts: ['am', 'is', 'are', 'be'], a: 0 },
+  { lv: 0, topic: 'be', q: 'They ___ from Turkey.', opts: ['is', 'am', 'are', 'be'], a: 2 },
   { lv: 0, topic: 'questions', q: '___ is your name?', opts: ['Who', 'What', 'Where', 'How'], a: 1 },
   { lv: 0, topic: 'present', q: 'He ___ coffee.', opts: ["don't like", "doesn't like", "not like", "isn't like"], a: 1 },
   { lv: 0, topic: 'present', q: 'She ___ in a hospital.', opts: ['work', 'works', 'working', 'is work'], a: 1 },
@@ -81,10 +81,10 @@ export const grammar = [
   { lv: 4, topic: 'wish', q: 'If you had told me, I ___ you.', opts: ['would help', 'will help', 'would have helped', 'had helped'], a: 2 },
   { lv: 4, topic: 'passive', q: 'The results are expected ___ next week.', opts: ['to announce', 'to be announced', 'announcing', 'being announce'], a: 1 },
   { lv: 4, topic: 'phrasal', q: 'We ran ___ milk, so I went to the shop.', opts: ['out of', 'away from', 'off', 'into'], a: 0 },
-  { lv: 5, topic: 'wish', q: 'Had I known about the traffic, I ___ earlier.', opts: ['would leave', 'would have left', 'had left', 'will have left'], a: 1 },
-  { lv: 5, topic: 'other', q: 'Not only ___ late, but he also forgot the tickets.', opts: ['he was', 'was he', 'he has been', 'did he was'], a: 1 },
-  { lv: 5, topic: 'modals', q: 'You ___ have told me! I would have helped.', opts: ['must', 'should', 'can', 'will'], a: 1 },
-  { lv: 5, topic: 'other', q: 'It’s high time we ___ a decision.', opts: ['make', 'made', 'will make', 'have made'], a: 1 },
+  { lv: 5, topic: 'mixed-cond', q: 'Had I known about the traffic, I ___ earlier.', opts: ['would leave', 'would have left', 'had left', 'will have left'], a: 1 },
+  { lv: 5, topic: 'inversion', q: 'Not only ___ late, but he also forgot the tickets.', opts: ['he was', 'was he', 'he has been', 'did he was'], a: 1 },
+  { lv: 5, topic: 'deduction-past', q: 'You ___ have told me! I would have helped.', opts: ['must', 'should', 'can', 'will'], a: 1 },
+  { lv: 5, topic: 'advanced-modals', q: 'It’s high time we ___ a decision.', opts: ['make', 'made', 'will make', 'have made'], a: 1 },
 ];
 
 export const reading = [
