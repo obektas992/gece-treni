@@ -3,7 +3,7 @@ const KEY = 'ip:v1';
 
 const defaults = {
   apiKey: '',
-  speechRate: 0.95,
+  speechRate: 0.82,
   streakDays: [],          // ISO dates the user practised
   completed: {},           // scenarioId -> { times, lastScore }
   marked: {},              // word -> { word, meaning, example, source, addedAt, seen, correct }
@@ -19,7 +19,14 @@ let state = load();
 
 function load() {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    const s = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    // v2: learners found 0.95 too fast; move old defaults to the calmer pace once.
+    if (!s.rateV2) {
+      if (s.speechRate >= 0.9) s.speechRate = 0.82;
+      if (s.listen?.rate >= 0.9) s.listen.rate = 0.82;
+      s.rateV2 = true;
+    }
+    return s;
   } catch {
     return { ...defaults };
   }

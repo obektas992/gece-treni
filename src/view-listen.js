@@ -50,7 +50,7 @@ export function lessonScript(id) {
   return lines;
 }
 
-const SPEEDS = [0.8, 0.95, 1.1];
+const SPEEDS = [0.7, 0.82, 0.95];
 
 // Stop the audio whenever we leave the player.
 let current = null;
@@ -69,7 +69,7 @@ export function listenView(arg) {
     playing: false,
     run: 0,
     auto: s.listen?.auto ?? true,
-    rate: s.listen?.rate ?? 0.95,
+    rate: SPEEDS.includes(s.listen?.rate) ? s.listen.rate : 0.82,
   };
   let lines = [];
 
@@ -175,7 +175,7 @@ export function listenView(arg) {
         <button class="round-btn" id="lp-next" aria-label="Sonraki ders" ${st.idx === list.length - 1 ? 'disabled' : ''}><span class="flip">${icon.back}</span></button>
       </div></div>
       <div class="lp-opts">
-        <div class="seg">${SPEEDS.map((r) => `<button class="${r === st.rate ? 'on' : ''}" data-rate="${r}">${r === 0.8 ? 'Yavaş' : r === 0.95 ? 'Normal' : 'Hızlı'}</button>`).join('')}</div>
+        <div class="seg">${SPEEDS.map((r) => `<button class="${r === st.rate ? 'on' : ''}" data-rate="${r}">${r === 0.7 ? 'Yavaş' : r === 0.82 ? 'Normal' : 'Hızlı'}</button>`).join('')}</div>
         <label class="lp-auto"><input type="checkbox" id="lp-auto" ${st.auto ? 'checked' : ''}><span>Sonraki derse geç</span></label>
       </div>
       <div class="transcript">${lines

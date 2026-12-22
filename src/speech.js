@@ -1,4 +1,5 @@
 import { get } from './store.js';
+import { sentences, wait, pauseAfter } from './sentences.js';
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canListen = !!Recognition;
@@ -62,23 +63,39 @@ if ('speechSynthesis' in window) {
   speechSynthesis.onvoiceschanged = pickVoice;
 }
 
-// lang: 'en' (default) or 'tr' for Turkish narration in audio lessons.
-export function speak(text, { rate, lang = 'en' } = {}) {
-  if (!('speechSynthesis' in window) || !text) return Promise.resolve();
-  speechSynthesis.cancel();
+let run = 0;
+
+function utter(text, rate, lang) {
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
     const v = lang === 'tr' ? trVoice : voice;
     u.lang = v?.lang || (lang === 'tr' ? 'tr-TR' : 'en-US');
     if (v) u.voice = v;
-    u.rate = rate ?? get().speechRate;
+    u.rate = rate;
     u.onend = resolve;
     u.onerror = resolve;
     speechSynthesis.speak(u);
   });
 }
 
+// lang: 'en' (default) or 'tr'. English is read sentence by sentence with pauses;
+// story: true reads even slower with longer pauses (reading texts).
+export async function speak(text, { rate, lang = 'en', story = false } = {}) {
+  if (!('speechSynthesis' in window) || !text) return;
+  speechSynthesis.cancel();
+  const my = ++run;
+  let r = rate ?? get().speechRate;
+  if (story && rate == null) r = Math.max(0.6, r - 0.07);
+  const list = lang === 'en' ? sentences(text) : [text];
+  for (let i = 0; i < list.length; i++) {
+    if (my !== run) return;
+    await utter(list[i], r, lang);
+    if (i < list.length - 1 && my === run) await wait(pauseAfter(list[i], story));
+  }
+}
+
 export function stopSpeaking() {
+  run++;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
 

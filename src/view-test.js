@@ -188,7 +188,7 @@ function testRun(start) {
       plays++;
       $('#plays').textContent = plays >= 2 ? 'DİNLEME HAKKI BİTTİ' : '1 DİNLEME HAKKI';
       $('#play').disabled = plays >= 2;
-      speak(it.say, { rate: 0.95 });
+      speak(it.say, { rate: 0.85 });
     };
     $('#play').onclick = play;
     onAnswer((o) => {

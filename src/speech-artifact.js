@@ -1,6 +1,7 @@
 // Trial build: speech through the artifact's dictation and tts capabilities,
 // with the browser's own speech synthesis as a fallback for speaking.
 import { get } from './store.js';
+import { sentences, wait, pauseAfter } from './sentences.js';
 
 let dict = null;
 let tts = null;
@@ -71,14 +72,27 @@ function browserSpeak(text, rate, lang) {
   });
 }
 
-export function speak(text, { rate, lang = 'en' } = {}) {
-  if (!text) return Promise.resolve();
-  const r = Math.min(1.5, Math.max(0.7, rate ?? get().speechRate));
-  if (tts) return tts.speak(text, { rate: r, language: lang, voice: 'airy' }).catch(() => {});
-  return browserSpeak(text, r, lang);
+let run = 0;
+
+// lang: 'en' (default) or 'tr'. English is read sentence by sentence with pauses;
+// story: true reads even slower with longer pauses (reading texts).
+export async function speak(text, { rate, lang = 'en', story = false } = {}) {
+  if (!text) return;
+  const my = ++run;
+  let r = rate ?? get().speechRate;
+  if (story && rate == null) r -= 0.07;
+  r = Math.min(1.5, Math.max(0.6, r));
+  const list = lang === 'en' ? sentences(text) : [text];
+  for (let i = 0; i < list.length; i++) {
+    if (my !== run) return;
+    if (tts) await tts.speak(list[i], { rate: r, language: lang, voice: 'airy' }).catch(() => {});
+    else await browserSpeak(list[i], r, lang);
+    if (i < list.length - 1 && my === run) await wait(pauseAfter(list[i], story));
+  }
 }
 
 export function stopSpeaking() {
+  run++;
   try {
     tts?.stop();
   } catch {

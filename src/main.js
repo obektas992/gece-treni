@@ -285,7 +285,7 @@ function chatView(id) {
       (st.finished ? `<button class="btn-accent wide" id="fb-btn">Geri bildirimi gör</button>` : '');
 
     $$('[data-replay]').forEach((b) => (b.onclick = () => speak(st.history[+b.dataset.replay].text)));
-    $$('[data-slow]').forEach((b) => (b.onclick = () => speak(st.history[+b.dataset.slow].text, { rate: 0.7 })));
+    $$('[data-slow]').forEach((b) => (b.onclick = () => speak(st.history[+b.dataset.slow].text, { rate: 0.65 })));
     $$('[data-reveal]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -665,7 +665,8 @@ function readerView(id) {
     btn.innerHTML = `${icon.stop}<span>Durdur</span>`;
     for (const p of t.paragraphs) {
       if (!reading) break;
-      await speak(p);
+      await speak(p, { story: true });
+      if (reading) await new Promise((r) => setTimeout(r, 900));
     }
     reading = false;
     btn.innerHTML = `${icon.play}<span>Metni dinle</span>`;
