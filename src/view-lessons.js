@@ -6,7 +6,8 @@ import { voiceBox } from './voice.js';
 import { checkAnswer } from './ai.js';
 import * as store from './store.js';
 import { units, topics, lessons, getTopic } from './data/grammar.js';
-import { setTopic, nudgeSkill, recommendedLesson } from './progress.js';
+import { setTopic, nudgeSkill, recommendedLesson, isUnlocked, nextLesson, prevLesson, passed } from './progress.js';
+import { practiceSet, examSet, EXAM_SIZE, PASS } from './lesson-gen.js';
 import { listenResume } from './view-listen.js';
 
 // ---------- list ----------
@@ -16,7 +17,8 @@ export function lessonsView() {
   const ready = topics.filter((t) => lessons[t.id]).length;
   const lr = listenResume();
   app.innerHTML = `<main class="screen">
-    <div class="page-head"><div class="mono label">GRAMER HATTI · ${ready}/${topics.length} DERS HAZIR</div><h1>Dersler</h1></div>
+    <div class="page-head"><div class="mono label">GRAMER HATTI · ${topics.filter((t) => passed(t.id)).length}/${ready} DERS GEÇİLDİ</div><h1>Dersler</h1></div>
+    <p class="muted small">Her dersin sonunda kısa bir sınav var. %${PASS} ile geçince sıradaki ders açılır. Sesli dersler hep açık.</p>
     ${
       !s.profile
         ? `<a class="row-card accent-card" href="#test"><span class="ic accent">${icon.target}</span><div class="row-text"><b>Önce seviyeni ölçelim</b><br><span class="small">Sınav, hangi konudan başlaman gerektiğini gösterir.</span></div>${icon.chevron}</a>`
@@ -33,7 +35,9 @@ export function lessonsView() {
           .map((t) => {
             const has = !!lessons[t.id];
             const sc = s.topics[t.id]?.score;
-            const done = s.lessonsDone[t.id];
+            const done = passed(t.id);
+            if (has && !isUnlocked(t.id))
+              return `<div class="lesson-line"><button class="lesson-row locked" data-locked="${t.id}"><span class="ldot"></span><span class="grow"><span class="lr-title">${esc(t.title)}</span></span>${icon.lock}</button><a class="round-btn sm listen-btn" href="#listen--${t.id}" aria-label="${esc(t.title)} dersini dinle">${icon.speaker}</a></div>`;
             return has
               ? `<div class="lesson-line"><a class="lesson-row" href="#lesson--${t.id}">
                   <span class="ldot ${done ? 'done' : sc != null && sc < 50 ? 'weak' : ''}"></span>
@@ -46,19 +50,30 @@ export function lessonsView() {
       .join('')}
     <div class="nav-space"></div>
   </main>${nav('lessons')}`;
+  $$('[data-locked]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const pv = prevLesson(b.dataset.locked);
+        toast(pv ? `Bu ders, “${pv.title}” sınavını geçince açılır.` : 'Bu ders henüz kilitli.');
+      })
+  );
 }
 
 // ---------- lesson ----------
-const STEPS = ['Sahne', 'Konu', 'Örnekler', 'Isınma', 'Alıştırma', 'Konuş', 'Sohbet'];
-// Exercises go from recognising to producing: choose, fill in, order, translate.
-const EX_ORDER = { choice: 0, gap: 1, order: 2, tr: 3 };
+const STEPS = ['Sahne', 'Konu', 'Örnekler', 'Isınma', 'Alıştırma', 'Konuş', 'Sınav'];
 
 export function lessonView(id) {
   const L = lessons[id];
   const T = getTopic(id);
   if (!L || !T) return go('#lessons');
-  const st = { step: 0, ex: 0, right: 0, answered: false, speakOk: null, wu: 0, wuRight: 0 };
-  const exercises = [...L.exercises].sort((a, b) => EX_ORDER[a.t] - EX_ORDER[b.t]);
+  if (!isUnlocked(id)) {
+    const pv = prevLesson(id);
+    toast(pv ? `Önce “${pv.title}” dersinin sınavını geç.` : 'Bu ders henüz kilitli.');
+    return go('#lessons');
+  }
+  const st = { step: 0, ex: 0, right: 0, speakOk: null, wu: 0, wuRight: 0, exam: null };
+  // Practice: the written exercises plus listening, matching, correct-sentence and fix-it items, easy to hard.
+  const practice = practiceSet(L);
   // Warm-up: is this sentence right or wrong? Built from the lesson's common mistakes and examples.
   const warm = shuffle([
     ...L.mistakes.map((m) => ({ s: m.wrong, ok: false, fix: m.right, note: m.note })),
@@ -96,7 +111,13 @@ export function lessonView(id) {
           )
           .join('')}</div>
         <button class="btn-ghost" id="play-all">${icon.play}Hepsini dinle</button>
+        <button class="link-btn center" id="skip-exam">${icon.target}<span>Konuyu biliyorsan doğrudan sınava gir</span></button>
         <a class="link-btn center" href="#listen--${id}">${icon.speaker}<span>Bu dersi sesli dinle</span></a>`);
+      $('#skip-exam').onclick = () => {
+        stopSpeaking();
+        st.step = 6;
+        render();
+      };
       $('#play-all').onclick = async () => {
         for (const [, line] of L.scene) await speak(line);
       };
@@ -118,7 +139,7 @@ export function lessonView(id) {
     } else if (st.step === 5) {
       speakStep();
     } else if (st.step === 6) {
-      result();
+      examIntro();
     }
   }
 
@@ -151,54 +172,70 @@ export function lessonView(id) {
     );
   }
 
-  // ----- exercises -----
-  function exercise() {
-    if (st.ex >= exercises.length) {
-      st.step++;
-      return render();
-    }
-    const x = exercises[st.ex];
-    st.answered = false;
-    const head = `<div class="ex-count mono label">SORU ${st.ex + 1} / ${exercises.length} · DOĞRU ${st.right}</div>`;
+  // ----- one question (practice or exam) -----
+  // In the exam there is no feedback per question; answers are scored at the end.
+  function ask(x, head, exam, onNext) {
+    let answered = false;
     const qHtml = (q) => esc(q).replace('___', '<span class="gap">_____</span>');
+    const input = (ph) => `<form class="ans-row" id="f"><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${ph}"><button class="round-btn accent" aria-label="Kontrol">${icon.check}</button></form>`;
     let body = '';
     if (x.t === 'choice') body = `<div class="q-card"><p class="q-en">${qHtml(x.q)}</p></div><div class="opts">${x.opts.map((o, i) => `<button class="opt" data-o="${i}">${esc(o)}</button>`).join('')}</div>`;
-    else if (x.t === 'gap') body = `<p class="muted small">Boşluğu doldur.</p><div class="q-card"><p class="q-en">${qHtml(x.q)}</p></div><form class="ans-row" id="f"><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cevabın"><button class="round-btn accent" aria-label="Kontrol">${icon.check}</button></form>`;
+    else if (x.t === 'gap') body = `<p class="muted small">Boşluğu doldur.</p><div class="q-card"><p class="q-en">${qHtml(x.q)}</p></div>${input('Cevabın')}`;
     else if (x.t === 'order') body = `<p class="muted small">Kelimeleri sıraya diz.</p><div class="built" id="built"></div><div class="chips" id="pool">${shuffle(x.words.map((w, i) => ({ w, i }))).map(({ w, i }) => `<button class="word-chip" data-i="${i}">${esc(w)}</button>`).join('')}</div><button class="btn-ghost" id="check-order" disabled>Kontrol et</button>`;
-    else if (x.t === 'tr') body = `<p class="muted small">İngilizceye çevir.</p><div class="q-card"><p class="q-tr-big">${esc(x.tr)}</p></div><form class="ans-row" id="f"><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="İngilizce yaz"><button class="round-btn accent" aria-label="Kontrol">${icon.check}</button></form>`;
-    frame(`${head}${body}<div id="fb"></div>`, 'Sonraki', true);
+    else if (x.t === 'tr') body = `<p class="muted small">İngilizceye çevir.</p><div class="q-card"><p class="q-tr-big">${esc(x.tr)}</p></div>${input('İngilizce yaz')}`;
+    else if (x.t === 'listen') body = `<p class="muted small">Dinle ve anlamını seç.</p><div class="q-card listen-q"><button class="round-btn accent big" id="hear" aria-label="Dinle">${icon.speaker}</button><button class="link-btn" id="hear-slow">Yavaş dinle</button></div><div class="opts">${x.opts.map((o, i) => `<button class="opt" data-o="${i}">${esc(o)}</button>`).join('')}</div>`;
+    else if (x.t === 'pick') body = `<p class="muted small">Hangi cümle doğru?</p><div class="opts">${x.opts.map((o, i) => `<button class="opt en" data-o="${i}">${esc(o)}</button>`).join('')}</div>`;
+    else if (x.t === 'fix') body = `<p class="muted small">Bu cümlede bir hata var. Doğrusunu yaz.</p><div class="q-card"><p class="q-en wrong-line">${esc(x.wrong)}</p></div>${input('Doğru cümle')}`;
+    else if (x.t === 'match') body = `<p class="muted small">Önce bir İngilizce cümleye, sonra anlamına dokun.</p><div class="match stack"><div class="col">${shuffle(x.pairs.map((p, i) => ({ p, i }))).map(({ p, i }) => `<button class="m-card en" data-i="${i}">${esc(p[0])}</button>`).join('')}</div><div class="col">${shuffle(x.pairs.map((p, i) => ({ p, i }))).map(({ p, i }) => `<button class="m-card tr" data-i="${i}">${esc(p[1])}</button>`).join('')}</div></div>`;
+    frame(`${head}${body}<div id="fb"></div>`, exam ? 'Sonraki soru' : 'Sonraki', true);
     $('#next').onclick = () => {
-      st.ex++;
-      exercise();
+      stopSpeaking();
+      onNext();
     };
 
-    const done = (ok, extra = '') => {
-      if (st.answered) return;
-      st.answered = true;
-      if (ok) st.right++;
-      $('#fb').innerHTML = `<div class="feedback ${ok ? 'ok' : 'no'}"><b>${ok ? 'Doğru!' : 'Olmadı.'}</b>${extra ? `<div>${extra}</div>` : ''}<div class="small">${esc(x.why)}</div></div>`;
+    const done = (ok, extra = '', given = '') => {
+      if (answered) return;
+      answered = true;
+      x._ok = ok;
+      x._given = given;
+      if (exam) {
+        $('#fb').innerHTML = `<div class="feedback"><b>Cevabın kaydedildi.</b></div>`;
+        $$('.opt.right, .opt.wrong').forEach((b) => b.classList.remove('right', 'wrong'));
+      } else {
+        $('#fb').innerHTML = `<div class="feedback ${ok ? 'ok' : 'no'}"><b>${ok ? 'Doğru!' : 'Olmadı.'}</b>${extra ? `<div>${extra}</div>` : ''}${x.why ? `<div class="small">${esc(x.why)}</div>` : ''}</div>`;
+      }
       $('#next').disabled = false;
-      $$('.opt, #f input, #f button, .word-chip, #check-order').forEach((el) => (el.disabled = true));
+      $$('.opt, #f input, #f button, .word-chip, #check-order, .m-card').forEach((el) => (el.disabled = true));
     };
 
-    if (x.t === 'choice') {
+    const choose = () =>
       $$('.opt').forEach(
         (b) =>
           (b.onclick = () => {
             const ok = +b.dataset.o === x.a;
-            b.classList.add(ok ? 'right' : 'wrong');
-            if (!ok) $(`.opt[data-o="${x.a}"]`).classList.add('right');
-            done(ok);
+            if (exam) b.classList.add('picked');
+            else {
+              b.classList.add(ok ? 'right' : 'wrong');
+              if (!ok) $(`.opt[data-o="${x.a}"]`).classList.add('right');
+            }
+            done(ok, '', x.opts[+b.dataset.o]);
           })
       );
-    } else if (x.t === 'gap') {
+
+    if (x.t === 'choice' || x.t === 'pick') choose();
+    else if (x.t === 'listen') {
+      choose();
+      $('#hear').onclick = () => speak(x.say);
+      $('#hear-slow').onclick = () => speak(x.say, { rate: 0.62 });
+      setTimeout(() => speak(x.say), 250);
+    } else if (x.t === 'gap' || x.t === 'fix') {
       $('#in').focus();
       $('#f').onsubmit = (e) => {
         e.preventDefault();
         const v = $('#in').value;
         if (!v.trim()) return;
         const ok = x.a.some((a) => norm(a) === norm(v));
-        done(ok, ok ? '' : `Doğrusu: <b>${esc(x.a[0])}</b>`);
+        done(ok, ok ? '' : `Doğrusu: <b>${esc(x.a[0])}</b>`, v);
       };
     } else if (x.t === 'order') {
       const built = [];
@@ -212,15 +249,47 @@ export function lessonView(id) {
       $('#check-order').onclick = () => {
         const v = built.map((i) => x.words[i]).join(' ');
         const ok = norm(v) === norm(x.a);
-        done(ok, ok ? '' : `Doğrusu: <b>${esc(x.a)}</b>`);
+        done(ok, ok ? '' : `Doğrusu: <b>${esc(x.a)}</b>`, v);
       };
       draw();
+    } else if (x.t === 'match') {
+      let pick = null;
+      let left = x.pairs.length;
+      let miss = 0;
+      $$('.m-card.en').forEach(
+        (b) =>
+          (b.onclick = () => {
+            $$('.m-card.en').forEach((c) => c.classList.remove('sel'));
+            b.classList.add('sel');
+            pick = b;
+            speak(x.pairs[+b.dataset.i][0]);
+          })
+      );
+      $$('.m-card.tr').forEach(
+        (b) =>
+          (b.onclick = () => {
+            if (!pick) return;
+            if (pick.dataset.i === b.dataset.i) {
+              [pick, b].forEach((c) => {
+                c.classList.remove('sel');
+                c.classList.add('done');
+                c.disabled = true;
+              });
+              pick = null;
+              if (--left === 0) done(miss === 0, miss ? `${miss} kez yanlış eşleştirdin.` : '');
+            } else {
+              miss++;
+              b.classList.add('bad');
+              setTimeout(() => b.classList.remove('bad'), 400);
+            }
+          })
+      );
     } else if (x.t === 'tr') {
       $('#in').focus();
       $('#f').onsubmit = async (e) => {
         e.preventDefault();
         const v = $('#in').value;
-        if (!v.trim() || st.answered) return;
+        if (!v.trim() || answered) return;
         if (x.a.some((a) => norm(a) === norm(v))) return done(true);
         if (!aiReady()) return done(false, `Örnek cevap: <b>${esc(x.a[0])}</b>`);
         $('#fb').innerHTML = '<div class="feedback"><span class="spinner sm"></span> Claude kontrol ediyor…</div>';
@@ -234,6 +303,21 @@ export function lessonView(id) {
         }
       };
     }
+  }
+
+  // ----- practice -----
+  const KIND = { choice: 'TEST', gap: 'BOŞLUK', order: 'SIRALA', tr: 'ÇEVİR', listen: 'DİNLE', pick: 'HANGİSİ DOĞRU', fix: 'DÜZELT', match: 'EŞLEŞTİR' };
+  function exercise() {
+    if (st.ex >= practice.length) {
+      st.step++;
+      return render();
+    }
+    const x = practice[st.ex];
+    ask(x, `<div class="ex-count mono label">${KIND[x.t]} · ${st.ex + 1} / ${practice.length} · DOĞRU ${st.right}</div>`, false, () => {
+      if (x._ok) st.right++;
+      st.ex++;
+      exercise();
+    });
   }
 
   // ----- speaking -----
@@ -264,42 +348,101 @@ export function lessonView(id) {
     });
   }
 
-  // ----- result + mini chat -----
-  function result() {
-    const n = L.exercises.length;
-    const pct = Math.round((st.right / n) * 100 * 0.85 + (st.speakOk === true ? 15 : st.speakOk === false ? 5 : 10));
-    setTopic(id, pct, 1.4);
-    nudgeSkill('grammar', pct, 0.1);
+  // ----- end-of-lesson exam -----
+  function examIntro() {
+    const prev = store.get().lessonsDone[id];
+    const nx = nextLesson(id);
+    frame(`<h2 class="lesson-h">Ders bitirme sınavı</h2>
+      ${st.ex ? `<p class="muted small">Alıştırmalarda ${st.right}/${practice.length} doğru yaptın.</p>` : ''}
+      <section class="stamp exam-card">
+        <div class="mono label dark">${EXAM_SIZE} SORU · GEÇME NOTU %${PASS}</div>
+        <p>Karışık sorular: dinleme, doğru cümleyi bulma, boşluk doldurma, sıralama ve hata düzeltme. Sınav sırasında doğru ya da yanlış gösterilmez, sonuçları en sonda görürsün.</p>
+        ${nx ? `<p class="small">Geçersen sıradaki ders açılır: <b>${esc(nx.title)}</b></p>` : ''}
+      </section>
+      ${prev?.passed ? `<p class="muted small center">Bu sınavı daha önce geçtin (en iyi: %${prev.best ?? prev.pct}). İstersen tekrar girebilirsin.</p>` : ''}`, 'Sınava başla');
+    $('#next').onclick = () => {
+      st.exam = { items: examSet(L), i: 0 };
+      st.exam.items.forEach((x) => delete x._ok);
+      examQ();
+    };
+  }
+
+  function examQ() {
+    const E = st.exam;
+    if (E.i >= E.items.length) return examResult();
+    ask(E.items[E.i], `<div class="ex-count mono label">SINAV · SORU ${E.i + 1} / ${E.items.length}</div><div class="exam-bar"><i style="width:${(E.i / E.items.length) * 100}%"></i></div>`, true, () => {
+      E.i++;
+      examQ();
+    });
+  }
+
+  const answerText = (x) => (x.t === 'choice' || x.t === 'pick' || x.t === 'listen' ? x.opts[x.a] : Array.isArray(x.a) ? x.a[0] : x.a);
+  const questionText = (x) =>
+    x.t === 'listen' ? `Dinleme: “${x.say}”` : x.t === 'pick' ? 'Hangisi doğru?' : x.t === 'fix' ? `Düzelt: ${x.wrong}` : x.t === 'order' ? 'Sıralama' : x.q || x.tr || '';
+
+  function examResult() {
+    const items = st.exam.items;
+    const right = items.filter((x) => x._ok).length;
+    const pct = Math.round((right / items.length) * 100);
+    const ok = pct >= PASS;
+    const wasUnlocked = (nx) => nx && isUnlocked(nx.id);
+    const nx = nextLesson(id);
+    const nxWasOpen = wasUnlocked(nx);
+    setTopic(id, pct, 1.6);
+    nudgeSkill('grammar', pct, 0.12);
     store.update((s) => {
-      const d = s.lessonsDone[id];
-      s.lessonsDone[id] = { at: Date.now(), pct, times: (d?.times || 0) + 1 };
+      const d = s.lessonsDone[id] || {};
+      s.lessonsDone[id] = { at: Date.now(), pct, times: (d.times || 0) + 1, passed: !!(d.passed || ok), best: Math.max(d.best || 0, pct) };
     });
     store.markPractice();
-    const score = store.get().topics[id]?.score ?? pct;
+    const newlyOpen = ok && nx && !nxWasOpen;
     voice?.destroy();
+    const wrong = items.filter((x) => !x._ok);
     app.innerHTML = `<main class="screen lesson">
-      ${topbar(T.title, 'DERS SONU', '#lessons')}
-      <div class="steps">${STEPS.map((_, i) => `<span class="${i < STEPS.length - 1 ? 'done' : 'now'}"></span>`).join('')}</div>
-      <section class="stamp">
-        <div class="mono label dark">ALIŞTIRMALAR</div>
-        <div class="level-big">${st.right}/${n}</div>
-        <p>Konu puanın: <b>${score}/100</b>. ${score >= 75 ? 'Bu konu oturuyor. Birkaç gün sonra kısa bir tekrar yeterli.' : 'Biraz daha pratik iyi gelir. Sohbette bu yapıyı kullanmayı dene.'}</p>
+      ${topbar(T.title, 'SINAV SONUCU', '#lessons')}
+      <div class="steps">${STEPS.map(() => '<span class="done"></span>').join('')}</div>
+      <section class="stamp ${ok ? '' : 'fail'}">
+        <div class="mono label dark">${ok ? 'GEÇTİN' : 'BU SEFER OLMADI'}</div>
+        <div class="level-big">${right}/${items.length}</div>
+        <p>${ok ? `Tebrikler, %${pct} ile dersi bitirdin.` : `%${pct} aldın, geçmek için %${PASS} gerekiyor. Yanlışlarına bak, konuyu bir kez daha gözden geçir ve tekrar dene.`}</p>
       </section>
-      <section class="ticket">
+      ${
+        wrong.length
+          ? `<h3 class="sec-title">Yanlışların</h3><div class="wrong-list">${wrong
+              .map((x) => `<div class="card wrong-item"><div class="small muted">${esc(questionText(x))}</div>${x._given ? `<div class="tl-wrong">${esc(x._given)}</div>` : ''}<div class="tl-right">✓ ${esc(answerText(x))}</div>${x.why ? `<div class="small">${esc(x.why)}</div>` : ''}</div>`)
+              .join('')}</div>`
+          : ''
+      }
+      ${
+        ok && nx
+          ? `<a class="ticket mini" href="#lesson--${nx.id}"><div class="ticket-top"><div class="mono ticket-meta"><span>${newlyOpen ? 'YENİ DERS AÇILDI' : 'SIRADAKİ DERS'}</span><span>${nx.level}</span></div><h2>${esc(nx.title)}</h2><p>Hazırsan hemen başla.</p></div></a>`
+          : ''
+      }
+      ${
+        ok
+          ? `<section class="ticket">
         <div class="ticket-top">
-          <div class="mono ticket-meta"><span>SON ADIM · MİNİ SOHBET</span><span>~3 dk</span></div>
+          <div class="mono ticket-meta"><span>BONUS · MİNİ SOHBET</span><span>~3 dk</span></div>
           <h2>${esc(L.chat.partner.name)} ile konuş</h2>
           <p>${esc(L.chat.brief)}</p>
         </div>
         <div class="ticket-cut"></div>
         <div class="ticket-bottom"><div class="mono ticket-time">ODAK<br><b>${esc(T.title)}</b></div><a class="btn-dark" href="#lchat--${id}">${icon.mic}Başla</a></div>
-      </section>
-      <div class="two"><button class="btn-ghost" id="again">Dersi tekrarla</button><a class="btn-accent" href="#lessons">Derslere dön</a></div>
+      </section>`
+          : ''
+      }
+      <div class="two">${ok ? `<button class="btn-ghost" id="retry">Sınavı tekrarla</button><a class="btn-accent" href="#lessons">Derslere dön</a>` : `<button class="btn-ghost" id="review">Konuyu tekrar çalış</button><button class="btn-accent" id="retry">Tekrar dene</button>`}</div>
+      <div class="nav-space"></div>
     </main>`;
-    $('#again').onclick = () => {
-      Object.assign(st, { step: 0, ex: 0, right: 0, speakOk: null, wu: 0, wuRight: 0 });
+    $('#retry').onclick = () => {
+      st.step = 6;
+      st.ex = 0;
       render();
     };
+    $('#review')?.addEventListener('click', () => {
+      Object.assign(st, { step: 1, ex: 0, right: 0, speakOk: null, wu: 0, wuRight: 0 });
+      render();
+    });
   }
 
   render();

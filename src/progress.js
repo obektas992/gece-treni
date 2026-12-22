@@ -84,6 +84,38 @@ export function strengthsWeaknesses() {
 export function recommendedLesson() {
   const done = store.get().lessonsDone;
   const recent = (id) => done[id] && Date.now() - done[id].at < 2 * 864e5;
-  const withLesson = topicRanking().filter((x) => lessons[x.id]);
+  const withLesson = topicRanking().filter((x) => lessons[x.id] && isUnlocked(x.id));
   return withLesson.find((x) => !recent(x.id) && !done[x.id]) || withLesson.find((x) => !recent(x.id)) || withLesson[0];
+}
+
+// ---------- lesson order and unlocking ----------
+// Lessons run A1 → C2. A lesson opens when the one before it is passed (end-of-lesson exam ≥ 70%).
+// Lessons below the level found by the placement test are open, and so is the first lesson of that level.
+export const lessonOrder = () => topics.filter((t) => lessons[t.id]);
+
+export function passed(id) {
+  const d = store.get().lessonsDone[id];
+  return !!(d && (d.passed || (d.passed === undefined && d.pct >= 70)));
+}
+
+export function isUnlocked(id) {
+  const list = lessonOrder();
+  const i = list.findIndex((t) => t.id === id);
+  if (i <= 0 || passed(id)) return true;
+  const lv = store.get().profile?.level;
+  const li = lv ? LEVELS.indexOf(lv) : 0;
+  const ti = LEVELS.indexOf(list[i].level);
+  if (ti < li) return true;
+  if (ti === li && list[i - 1].level !== list[i].level) return true;
+  return passed(list[i - 1].id);
+}
+
+export function nextLesson(id) {
+  const list = lessonOrder();
+  return list[list.findIndex((t) => t.id === id) + 1] || null;
+}
+
+export function prevLesson(id) {
+  const list = lessonOrder();
+  return list[list.findIndex((t) => t.id === id) - 1] || null;
 }

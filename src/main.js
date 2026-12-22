@@ -788,7 +788,7 @@ function settingsView() {
 
 // ---------- router ----------
 function route() {
-  cleanup?.();
+  if (typeof cleanup === 'function') cleanup();
   cleanup = null;
   const [view, arg] = (location.hash.replace(/^#\/?/, '') || 'home').split(/--|\//);
   window.scrollTo(0, 0);
