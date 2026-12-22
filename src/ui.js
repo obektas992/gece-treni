@@ -73,3 +73,9 @@ export function shuffle(a) {
   }
   return b;
 }
+
+// The visible height, kept in --app-h: follows window resizes and the phone keyboard.
+const setAppH = () => document.documentElement.style.setProperty('--app-h', `${Math.round(window.visualViewport?.height || window.innerHeight)}px`);
+setAppH();
+window.addEventListener('resize', setAppH);
+window.visualViewport?.addEventListener('resize', setAppH);

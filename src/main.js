@@ -228,6 +228,11 @@ function chatView(id) {
     ${topbar(sc.title, `${sc.partner.name.toUpperCase()} · ${sc.level}`, sc.back || '#talk', '<div class="mono accent-text" id="timer">00:00</div>')}
     <div class="goals" id="goals"></div>
     <div class="goal-text muted small" id="goal-text"></div>
+    ${
+      !ARTIFACT && !store.get().apiKey
+        ? `<a class="row-card accent-card key-note" href="#settings"><span class="ic accent">${icon.gear}</span><div class="row-text"><b>Sohbet için API anahtarı gerekiyor</b><br><span class="small">Yazdıkların Claude'a gidip cevap gelmesi için Ayarlar'a kendi Claude API anahtarını ekle. Anahtar sadece bu cihazda saklanır.</span></div>${icon.chevron}</a>`
+        : ''
+    }
     <div class="msgs" id="msgs"></div>
     <div class="dock">
       <div class="wave" id="wave" aria-hidden="true">${'<i></i>'.repeat(12)}</div>
@@ -298,6 +303,7 @@ function chatView(id) {
     msgs.scrollTop = msgs.scrollHeight;
 
     const statusEl = $('#status');
+    statusEl.classList.remove('err');
     statusEl.textContent =
       st.status === 'listening' ? (st.interim ? `“${st.interim}”` : 'Dinliyorum…') : st.status === 'thinking' ? `${sc.partner.name} düşünüyor…` : '';
     $('#wave').classList.toggle('live', st.status === 'listening');
@@ -333,6 +339,7 @@ function chatView(id) {
         last.better = r.better;
         last.note = r.note_tr;
       }
+      st.draft = '';
       st.history.push({ role: 'assistant', text: r.reply });
       st.goalsDone = [...new Set([...st.goalsDone, ...r.goals_done.filter((i) => i >= 0 && i < sc.goals.length)])];
       st.hint = r.hint;
@@ -345,7 +352,11 @@ function chatView(id) {
       if (retry) prev.superseded = false;
       st.status = 'idle';
       render();
-      toast(errorText(e));
+      const msg = errorText(e);
+      toast(msg);
+      $('#status').textContent = msg;
+      $('#status').classList.add('err');
+      if (st.draft && $('#type-input')) $('#type-input').value = st.draft;
     }
   }
 
@@ -400,8 +411,10 @@ function chatView(id) {
   $('#type-row').onsubmit = (e) => {
     e.preventDefault();
     const v = $('#type-input').value;
+    if (!v.trim() || st.status !== 'idle') return;
+    st.draft = v;
     $('#type-input').value = '';
-    if (st.status === 'idle') send(v);
+    send(v);
   };
   $('#hint-btn').onclick = () => {
     st.showHint = !st.showHint;
