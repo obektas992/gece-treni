@@ -3,6 +3,7 @@
 import { app, esc, $, $$, md, topbar } from './ui.js';
 import { icon } from './icons.js';
 import { speak, stopSpeaking } from './speech.js';
+import { markDaily } from './daily.js';
 import * as store from './store.js';
 import { units, topics, lessons, getTopic } from './data/grammar.js';
 
@@ -95,6 +96,7 @@ export function listenView(arg) {
           d.listen = d.listen || {};
           d.listen.heard = { ...(d.listen.heard || {}), [list[st.idx].id]: Date.now() };
         });
+        markDaily('read');
         if (!st.auto || st.idx >= list.length - 1) {
           st.playing = false;
           st.line = 0;

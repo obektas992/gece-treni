@@ -25,6 +25,9 @@ import { ARTIFACT, app, esc, $, $$, go, toast, errorText, nav, topbar } from './
 import { testIntroView } from './view-test.js';
 import { lessonsView, lessonView, lessonScenario } from './view-lessons.js';
 import { listenView } from './view-listen.js';
+import { chunksView, chunkView } from './view-chunks.js';
+import { markDaily, todayPlan } from './daily.js';
+import { chunksFor } from './data/chunks.js';
 import { profileView } from './view-profile.js';
 import { bumpTopic, nudgeSkill, recommendedLesson } from './progress.js';
 import { reviewView } from './view-review.js';
@@ -75,7 +78,6 @@ function homeView() {
   const d = new Date();
   const sc = nextScenario();
   const tx = nextText();
-  const rec = s.profile ? recommendedLesson() : null;
   syncReview();
   const due = dueCount();
   const habitToday = s.habit?.trigger && !habitDoneToday();
@@ -83,6 +85,10 @@ function homeView() {
   const nWords = Object.keys(s.marked).length;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const greet = s.name ? `Merhaba ${esc(s.name)}` : 'Merhaba';
+  const plan = todayPlan({ scenario: sc, text: tx });
+  const planDone = plan.filter((p) => p.done).length;
+  const planNext = plan.find((p) => !p.done);
+  const planMin = plan.reduce((n, p) => n + p.min, 0);
 
   app.innerHTML = `<main class="screen home">
     <div class="home-head">
@@ -96,8 +102,24 @@ function homeView() {
       </div>
     </div>
 
+    <section class="day-plan">
+      <div class="dp-head">
+        <div><div class="mono label">BUGÜNÜN ROTASI · ~${planMin} DK</div><h2>${planDone === plan.length ? 'Bugünlük tamam!' : `${planDone}/${plan.length} durak`}</h2></div>
+        <div class="dp-ring" style="--p:${Math.round((planDone / plan.length) * 100)}"><span class="mono">${planDone}/${plan.length}</span></div>
+      </div>
+      <ol class="dp-list">${plan
+        .map(
+          (p, i) => `<li><a class="dp-stop ${p.done ? 'done' : p === planNext ? 'next' : ''}" href="${p.href}">
+          <span class="dp-dot">${p.done ? icon.check : i + 1}</span>
+          <span class="grow"><b>${esc(p.title)}</b><span class="small">${esc(p.sub)}</span></span>
+          <span class="mono small">${p.done ? 'BİTTİ' : `~${p.min} dk`}</span></a></li>`
+        )
+        .join('')}</ol>
+      ${planNext ? `<a class="btn-accent wide" href="${planNext.href}">${icon.play}Sıradaki durak: ${esc(planNext.title)}</a>` : '<p class="small dp-done">Harika iş! Yarın yeni bir rota hazırlarım. İstersen aşağıdan serbestçe devam edebilirsin.</p>'}
+    </section>
+
     <section class="pad">
-      <div class="mono label">ROTAN</div>
+      <div class="mono label">KONUŞMA HATTI</div>
       ${routeBar(sc)}
     </section>
 
@@ -117,9 +139,7 @@ function homeView() {
     ${
       !s.profile
         ? `<a class="row-card accent-card" href="#test"><span class="ic accent">${icon.target}</span><div class="row-text"><b>Seviyeni ölç</b><br><span class="small">15 dakikalık sınav; güçlü ve zayıf yönlerini bulup derslerini ona göre seçeyim.</span></div>${icon.chevron}</a>`
-        : rec
-          ? `<a class="row-card accent-card" href="#lesson--${rec.id}"><span class="ic accent">${icon.cap}</span><div class="row-text"><span class="mono label">BUGÜNÜN DERSİ · ${s.profile.level}</span><br><b>${esc(rec.title)}</b></div>${icon.chevron}</a>`
-          : ''
+        : ''
     }
 
     ${due ? `<a class="row-card accent-card" href="#review"><span class="mono big accent-text">${due}</span><div class="row-text"><b>Tekrar zamanı</b><br><span class="small">Kelime, kalıp ve hatalarından ${due} kart seni bekliyor. ~${Math.max(2, Math.round(due * 0.4))} dk</span></div>${icon.chevron}</a>` : ''}
@@ -188,6 +208,7 @@ function talkView() {
   app.innerHTML = `<main class="screen">
     <header class="page-head"><div class="mono label">KONUŞMA ROTASI</div><h1>Nereye gidiyoruz?</h1>
     <p class="muted">Her durak gerçek hayattan bir sahne. Takıldığın yerde ipucu var, sonunda Türkçe geri bildirim alırsın.</p></header>
+    <a class="row-card accent-card" href="#chunks"><span class="ic accent">${icon.chat}</span><div class="row-text"><b>Hazır kalıplar</b><br><span class="small">Durumlara göre kalıpları öğren, sesli söyle. Konuşurken cümleyi sıfırdan kurmazsın.</span></div>${icon.chevron}</a>
     <a class="row-card accent-card" href="#story"><span class="ic accent">${icon.flame}</span><div class="row-text"><b>Hikâye turu</b><br><span class="small">Aynı hikâyeyi 2, 1,5 ve 1 dakikada anlat. Donmayı azaltmanın en etkili alıştırması.</span></div>${icon.chevron}</a>
     <ol class="line">
       ${scenarios
@@ -212,6 +233,11 @@ function chatView(id) {
   const sc = typeof id === 'object' ? id : getScenario(id);
   if (!sc) return go('#talk');
 
+  const comfort = store.get().comfort || {};
+  // A patient partner also speaks a little slower.
+  const say = (t) => speak(t, comfort.patient ? { rate: Math.max(0.6, store.get().speechRate - 0.08) } : undefined);
+  const helpChunks = chunksFor(sc.id).slice(0, 3).flatMap((x) => x.chunks.slice(0, 3));
+  let helpTimer = null;
   const st = {
     history: [{ role: 'assistant', text: sc.opening }],
     goalsDone: [],
@@ -225,7 +251,7 @@ function chatView(id) {
   };
 
   app.innerHTML = `<main class="screen chat">
-    ${topbar(sc.title, `${sc.partner.name.toUpperCase()} · ${sc.level}`, sc.back || '#talk', '<div class="mono accent-text" id="timer">00:00</div>')}
+    ${topbar(sc.title, `${sc.partner.name.toUpperCase()} · ${sc.level}`, sc.back || '#talk', `<div class="mono accent-text" id="timer" ${comfort.hideTimer ? 'hidden' : ''}>00:00</div>`)}
     <div class="goals" id="goals"></div>
     <div class="goal-text muted small" id="goal-text"></div>
     ${
@@ -251,7 +277,7 @@ function chatView(id) {
       </div>
       <div class="dock-foot">
         <span class="mono label">${canListen ? (ARTIFACT ? 'DOKUN · KONUŞ · TEKRAR DOKUN' : 'BASILI TUT · KONUŞ · BIRAK') : 'BU TARAYICIDA SES TANIMA YOK · YAZARAK DEVAM'}</span>
-        <button class="link-btn" id="kb-btn">${icon.keyboard}<span>Yaz</span></button>
+        <span class="foot-btns"><button class="link-btn" id="chunks-btn">${icon.chat}<span>Kalıplar</span></button><button class="link-btn" id="kb-btn">${icon.keyboard}<span>Yaz</span></button></span>
       </div>
     </div>
   </main>`;
@@ -281,12 +307,18 @@ function chatView(id) {
                 m.reveal ? `<br><span class="accent-text">“${esc(m.better)}”</span>` : m.superseded || !m.better ? '' : ` <button class="link-inline" data-reveal="${i}">Doğrusunu göster</button>`
               }</span></div>`;
           return `<div class="msg me"><div class="bubble">${esc(m.text)}</div></div>${
-            m.better ? `<div class="fix">${icon.info}<span>Daha doğal: “${esc(m.better)}”${m.note ? ` <em>${esc(m.note)}</em>` : ''}</span></div>` : m.retry ? `<div class="fix ok">${icon.check}<span>Düzelttin!</span></div>` : ''
+            comfort.endFix ? '' : m.better ? `<div class="fix">${icon.info}<span>Daha doğal: “${esc(m.better)}”${m.note ? ` <em>${esc(m.note)}</em>` : ''}</span></div>` : m.retry ? `<div class="fix ok">${icon.check}<span>Düzelttin!</span></div>` : ''
           }`;
         })
         .join('') +
       (st.status === 'thinking' ? `<div class="msg them"><div class="avatar">${esc(sc.partner.initial)}</div><div class="bubble typing"><i></i><i></i><i></i></div></div>` : '') +
       (st.showHint && st.hint ? `<button class="hint" id="hint-say"><span class="mono tag">İPUCU</span><span>“${esc(st.hint)}”</span></button>` : '') +
+      (st.helped && !st.showChunks ? `<div class="help-note">${icon.bulb}<span>Acele yok. İpucuna bak ya da bir kalıpla başla. <button class="link-inline" id="help-chunks">Kalıpları göster</button></span></div>` : '') +
+      (st.showChunks
+        ? `<div class="chunk-panel"><div class="mono label">İŞİNE YARAYABİLECEK KALIPLAR</div>${helpChunks
+            .map((c, k) => `<button class="chunk-row" data-chunk="${k}"><b>${esc(c.en)}</b><span class="small muted">${esc(c.tr)}</span></button>`)
+            .join('')}<a class="link-btn" href="#chunks">${icon.chat}<span>Tüm kalıp bankası</span></a></div>`
+        : '') +
       (st.finished ? `<button class="btn-accent wide" id="fb-btn">Geri bildirimi gör</button>` : '');
 
     $$('[data-replay]').forEach((b) => (b.onclick = () => speak(st.history[+b.dataset.replay].text)));
@@ -299,6 +331,12 @@ function chatView(id) {
         })
     );
     $('#hint-say')?.addEventListener('click', () => speak(st.hint));
+    $('#help-chunks')?.addEventListener('click', () => {
+      st.showChunks = true;
+      render();
+    });
+    $$('[data-chunk]').forEach((b) => (b.onclick = () => speak(helpChunks[+b.dataset.chunk].say)));
+    armHelp();
     $('#fb-btn')?.addEventListener('click', finish);
     msgs.scrollTop = msgs.scrollHeight;
 
@@ -329,7 +367,7 @@ function chatView(id) {
     try {
       const r = await chatTurn(sc, st.history);
       const last = st.history[st.history.length - 1];
-      if (r.try_again && !retry && r.hint_tr) {
+      if (r.try_again && !retry && r.hint_tr && !comfort.endFix) {
         // Hint first: the learner fixes the line before the partner answers.
         Object.assign(last, { attempt: true, hint: r.hint_tr, better: r.better, note: r.note_tr });
         st.status = 'idle';
@@ -341,12 +379,14 @@ function chatView(id) {
       }
       st.draft = '';
       st.history.push({ role: 'assistant', text: r.reply });
+      st.helped = false;
+      st.showChunks = false;
       st.goalsDone = [...new Set([...st.goalsDone, ...r.goals_done.filter((i) => i >= 0 && i < sc.goals.length)])];
       st.hint = r.hint;
       st.finished = r.finished;
       st.status = 'idle';
       render();
-      speak(r.reply);
+      say(r.reply);
     } catch (e) {
       st.history.pop();
       if (retry) prev.superseded = false;
@@ -431,9 +471,27 @@ function chatView(id) {
   }
 
   render();
-  setTimeout(() => speak(sc.opening), 300);
+  // Help after a silence: hint and chunks appear on their own, the partner never hurries.
+  function armHelp() {
+    clearTimeout(helpTimer);
+    const last = st.history[st.history.length - 1];
+    if (!comfort.help || st.status !== 'idle' || st.helped || st.finished || last.role !== 'assistant') return;
+    helpTimer = setTimeout(() => {
+      if (st.status !== 'idle' || ($('#type-input')?.value || '').trim()) return;
+      st.helped = true;
+      st.showHint = true;
+      render();
+    }, comfort.help * 1000);
+  }
+  $('#chunks-btn').onclick = () => {
+    st.showChunks = !st.showChunks;
+    render();
+    if (st.showChunks) msgs.scrollTop = msgs.scrollHeight;
+  };
+  setTimeout(() => say(sc.opening), 300);
   cleanup = () => {
     clearInterval(timer);
+    clearTimeout(helpTimer);
     listener?.stop();
     stopSpeaking();
   };
@@ -455,6 +513,7 @@ async function feedbackView(sc, history) {
   }
   const score = Math.max(1, Math.min(5, fb.score));
   store.markPractice();
+  markDaily('talk');
   store.update((s) => {
     const c = s.completed[sc.id] || { times: 0 };
     s.completed[sc.id] = { times: c.times + 1, lastScore: score };
@@ -688,6 +747,7 @@ function readerView(id) {
   $('#done-btn').onclick = () => {
     store.update((s) => (s.readProgress[t.id] = { done: true }));
     store.markPractice();
+    markDaily('read');
     const nxt = texts[texts.findIndex((x) => x.id === t.id) + 1];
     toast(nxt ? `Harika! Sıradaki: ${nxt.title}` : 'Harika! Tüm metinleri bitirdin.');
     go(nxt ? `#read--${nxt.id}` : '#read');
@@ -760,6 +820,12 @@ function settingsView() {
       <p class="muted small">Sesli sohbet ve geri bildirim için gerekiyor. Anahtar yalnızca bu telefonda saklanır. Anahtarı <b>console.anthropic.com</b> adresinde, API Keys bölümünden alabilirsin.</p>`}
       <label class="field"><span>Konuşma hızı · <b id="rate-v">${s.speechRate.toFixed(2)}</b></span><input id="rate" type="range" min="0.6" max="1.2" step="0.05" value="${s.speechRate}"></label>
       <button class="btn-outline light" id="test">${icon.speaker}Sesi dene</button>
+      <h3 class="sec-title">Rahat konuşma</h3>
+      <p class="muted small">Konuşurken geriliyorsan bunlar yardımcı olur.</p>
+      <label class="field"><span>Takılınca yardım</span><select id="c-help">${[[0, 'Kapalı'], [5, '5 saniye sessiz kalınca'], [10, '10 saniye sessiz kalınca'], [20, '20 saniye sessiz kalınca']].map(([v, t]) => `<option value="${v}" ${s.comfort.help === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="toggle"><input type="checkbox" id="c-endfix" ${s.comfort.endFix ? 'checked' : ''}><span><b>Düzeltmeleri sona bırak</b><br><span class="small muted">Sohbet sırasında hata gösterilmez, hepsi geri bildirimde.</span></span></label>
+      <label class="toggle"><input type="checkbox" id="c-patient" ${s.comfort.patient ? 'checked' : ''}><span><b>Sabırlı konuşma arkadaşı</b><br><span class="small muted">Daha kısa ve basit cümleler, daha yavaş ses, acele yok.</span></span></label>
+      <label class="toggle"><input type="checkbox" id="c-timer" ${s.comfort.hideTimer ? 'checked' : ''}><span><b>Sohbette süreyi gizle</b></span></label>
       <button class="btn-accent wide" id="save">Kaydet</button>
       <button class="link-btn danger" id="reset">${icon.trash}<span>Tüm ilerlemeyi sıfırla</span></button>
     </section>
@@ -771,6 +837,7 @@ function settingsView() {
       st.name = $('#name').value.trim();
       if ($('#key')) st.apiKey = $('#key').value.trim();
       st.speechRate = +$('#rate').value;
+      st.comfort = { help: +$('#c-help').value, endFix: $('#c-endfix').checked, patient: $('#c-patient').checked, hideTimer: $('#c-timer').checked };
     });
     toast('Kaydedildi');
     go('#home');
@@ -814,6 +881,8 @@ function route() {
   else if (view === 'lessons') lessonsView();
   else if (view === 'lesson') cleanup = lessonView(arg) || null;
   else if (view === 'listen') cleanup = listenView(arg) || null;
+  else if (view === 'chunks') chunksView();
+  else if (view === 'chunk') cleanup = chunkView(arg) || null;
   else if (view === 'lchat') chatView(lessonScenario(arg));
   else if (view === 'profile') profileView();
   else if (view === 'review') cleanup = reviewView() || null;

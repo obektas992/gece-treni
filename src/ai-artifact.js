@@ -29,7 +29,7 @@ async function ask({ system, messages, schema, tier = 'default' }) {
 }
 
 export async function chatTurn(scenario, history) {
-  const spec = turnSpec(scenario, history, get().mistakes);
+  const spec = turnSpec(scenario, history, get().mistakes, get().comfort);
   // The API needs the first message from the user; the partner speaks first here.
   const messages = [{ role: 'user', content: '(The learner walks up. Start the scene.)' }, ...spec.messages];
   return ask({ ...spec, messages });

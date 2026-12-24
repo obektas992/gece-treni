@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { speak, stopSpeaking } from './speech.js';
 import { voiceBox } from './voice.js';
 import { checkAnswer } from './ai.js';
+import { markDaily } from './daily.js';
 import * as store from './store.js';
 import { units, topics, lessons, getTopic } from './data/grammar.js';
 import { setTopic, nudgeSkill, recommendedLesson, isUnlocked, nextLesson, prevLesson, passed } from './progress.js';
@@ -395,6 +396,7 @@ export function lessonView(id) {
       s.lessonsDone[id] = { at: Date.now(), pct, times: (d.times || 0) + 1, passed: !!(d.passed || ok), best: Math.max(d.best || 0, pct) };
     });
     store.markPractice();
+    markDaily('lesson');
     const newlyOpen = ok && nx && !nxWasOpen;
     voice?.destroy();
     const wrong = items.filter((x) => !x._ok);

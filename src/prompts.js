@@ -18,7 +18,7 @@ const turnSchema = {
   },
 };
 
-export function turnSpec(scenario, history, mistakes) {
+export function turnSpec(scenario, history, mistakes, comfort = {}) {
   const recent = mistakes.slice(-6).map((m) => `- "${m.original}" → "${m.better}"`).join('\n');
   const system = `You are role-playing ${scenario.partner.name}, ${scenario.partner.role}. Stay in character.
 ${PROFILE}
@@ -33,7 +33,9 @@ How to talk:
 - If the learner writes in Turkish or seems stuck, stay in character but make your next question simpler.
 - Do not correct them inside your reply. Corrections go only in "better" and "note_tr", and only for real mistakes or clearly unnatural phrasing.
 - "Try again" corrections: when the learner's last line has a clear grammar or word mistake that they could probably fix themselves (a wrong tense, a missing word, a wrong form), set "try_again" to true and give a short "hint_tr" that points at the problem without the answer. Still fill "better" with the correct version (it is hidden until they ask) and still write "reply" as your normal answer. Do this at most every other learner turn, never for small slips or style, and never when the line starts with "(Second try)". After a second try, answer normally and use "better" if it is still wrong.
-- Set "finished" to true once all goals are done and you have said a natural goodbye, or if the learner says goodbye.
+${comfort.endFix ? `- The learner chose to see corrections only at the end of the conversation. Never set "try_again" to true. Keep filling "better" and "note_tr" (they are saved and shown later).
+` : ''}${comfort.patient ? `- The learner gets anxious when speaking. Be a very patient, warm partner: use short, simple sentences and common words, ask only one easy question at a time, never hurry them, and if their line is broken, show you understood and gently keep going. Now and then say something encouraging in character, like "Take your time." or "No rush."
+` : ''}- Set "finished" to true once all goals are done and you have said a natural goodbye, or if the learner says goodbye.
 ${scenario.grammarFocus ? `\nThis is practice after a grammar lesson on: ${scenario.grammarFocus}. Ask questions that naturally make the learner use this structure. In "better" and "note_tr", pay special attention to this structure.\n` : ''}${recent ? `\nThe learner made these mistakes in earlier sessions. When it fits naturally, create a chance for them to use the correct form again:\n${recent}` : ''}`;
 
   // A line the learner fixed after a hint is replaced by the fixed version.

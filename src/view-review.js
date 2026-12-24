@@ -3,6 +3,7 @@ import { app, esc, $, $$, topbar, norm, md } from './ui.js';
 import { icon } from './icons.js';
 import { speak, stopSpeaking } from './speech.js';
 import { voiceBox } from './voice.js';
+import { markDaily } from './daily.js';
 import * as store from './store.js';
 import { sync, dueCards, grade, topicExercise, INTERVALS } from './review.js';
 import { getTopic } from './data/grammar.js';
@@ -158,5 +159,6 @@ function endView(stats) {
     <a class="btn-accent wide" href="#home">Rotaya dön</a>
   </main>`;
   store.markPractice();
+  markDaily('review');
 }
 

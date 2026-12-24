@@ -12,7 +12,10 @@ const defaults = {
   lookups: {},             // cached online lookups: word -> { meaning, example }
   profile: null,           // { level, testedAt, skills: {speaking, listening, reading, vocab, grammar}, estimated: [skill] }
   topics: {},              // grammar topicId -> { score 0-100, seen, lastSeen }
-  lessonsDone: {},         // topicId -> { at, pct, times }
+  lessonsDone: {},         // topicId -> { at, pct, times, passed, best }
+  // Comfortable speaking: help after N seconds of silence (0 = off), corrections only at the end,
+  // a slower and more patient partner, hidden chat timer.
+  comfort: { help: 10, endFix: false, patient: false, hideTimer: false },
 };
 
 let state = load();

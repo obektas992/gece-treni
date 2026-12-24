@@ -35,7 +35,7 @@ async function ask({ system, messages, schema, effort = 'low', maxTokens = 4000 
 }
 
 export async function chatTurn(scenario, history) {
-  const spec = turnSpec(scenario, history, get().mistakes);
+  const spec = turnSpec(scenario, history, get().mistakes, get().comfort);
   // The partner speaks first; the API conversation starts with a user turn.
   const messages = [{ role: 'user', content: '(The learner walks up. Start the scene.)' }, ...spec.messages];
   return ask({ ...spec, messages });

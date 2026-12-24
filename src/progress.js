@@ -119,3 +119,11 @@ export function prevLesson(id) {
   const list = lessonOrder();
   return list[list.findIndex((t) => t.id === id) - 1] || null;
 }
+
+// The next lesson on the learner's own path: the first open, not yet passed lesson
+// at or above their level. Falls back to the weakest-topic recommendation.
+export function nextLessonForMe() {
+  const lv = store.get().profile?.level;
+  const li = lv ? LEVELS.indexOf(lv) : 0;
+  return lessonOrder().find((t) => LEVELS.indexOf(t.level) >= li && isUnlocked(t.id) && !passed(t.id)) || recommendedLesson();
+}

@@ -4,6 +4,7 @@ import { app, esc, $, $$, go, toast, errorText, topbar, aiReady } from './ui.js'
 import { icon } from './icons.js';
 import { canListen, createListener, speak, stopSpeaking } from './speech.js';
 import { storyFeedback } from './ai.js';
+import { markDaily } from './daily.js';
 import * as store from './store.js';
 import { bumpTopic, nudgeSkill } from './progress.js';
 
@@ -185,6 +186,7 @@ export function storyView(id) {
       s.fluency = [...(s.fluency || []), { at: Date.now(), topic: topic.id, rounds }].slice(-60);
     });
     store.markPractice();
+    markDaily('talk');
     const best = st.results[2] || st.results[st.results.length - 1];
     // About 120 wpm is comfortable native-like pace; map 30-130 wpm onto the speaking scale lightly.
     nudgeSkill('speaking', Math.max(0, Math.min(100, (best.wpm - 30) * 1.0)), 0.08);

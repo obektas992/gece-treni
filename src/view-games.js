@@ -4,6 +4,7 @@ import { app, esc, $, $$, go, topbar, nav, norm, shuffle } from './ui.js';
 import { icon } from './icons.js';
 import { canListen, speak, stopSpeaking } from './speech.js';
 import { voiceBox } from './voice.js';
+import { markDaily } from './daily.js';
 import * as store from './store.js';
 import { bank } from './data/wordbank.js';
 import { LEVELS } from './data/placement.js';
@@ -263,6 +264,7 @@ export function gameView(kind) {
     all.forEach((w) => store.markWord({ word: w.en, meaning: w.tr, example: '', source: 'Oyun' }));
     sync();
     store.markPractice();
+    markDaily('games');
     app.innerHTML = `<main class="screen">
       ${topbar(g.title, 'SONUÇ', '#games')}
       <section class="stamp"><div class="mono label dark">PUAN</div><div class="level-big">${score}/${total}</div>

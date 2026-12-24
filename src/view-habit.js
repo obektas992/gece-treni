@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { stopSpeaking } from './speech.js';
 import { voiceBox } from './voice.js';
 import { translateWord } from './ai.js';
+import { markDaily } from './daily.js';
 import * as store from './store.js';
 import { sync } from './review.js';
 
@@ -95,6 +96,7 @@ export function habitView() {
           s.habit.days = [...new Set([...(s.habit.days || []), store.today()])];
         });
         store.markPractice();
+        markDaily('habit');
         $('#start').textContent = 'Tamam. Yarın aynı anda görüşürüz';
       }
     }, 1000);

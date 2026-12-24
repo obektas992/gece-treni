@@ -1,0 +1,187 @@
+// Chunk bank: ready-made phrases grouped by situation, so the learner does not build every
+// sentence from scratch while speaking. Each chunk: the frame (en), a full sentence to say (say),
+// its Turkish meaning (tr), and when to use it (when).
+// `scenarios` links a situation to the role-play scenarios where it helps.
+export const situations = [
+  {
+    id: 'rescue',
+    title: 'Anlamadığında',
+    sub: 'Donup kalmak yerine söyleyebileceklerin',
+    level: 'A2',
+    scenarios: ['*'],
+    chunks: [
+      { en: 'Sorry, could you say that again?', say: 'Sorry, could you say that again?', tr: 'Pardon, tekrar söyler misiniz?', when: 'Duymadığında ya da anlamadığında' },
+      { en: 'Could you speak a bit more slowly?', say: 'Could you speak a bit more slowly, please?', tr: 'Biraz daha yavaş konuşabilir misiniz lütfen?', when: 'Karşındaki çok hızlı konuştuğunda' },
+      { en: 'What does … mean?', say: 'What does "receipt" mean?', tr: '"Receipt" ne demek?', when: 'Bir kelimeyi bilmediğinde' },
+      { en: "I didn't catch that.", say: "Sorry, I didn't catch that.", tr: 'Pardon, onu tam anlayamadım.', when: 'Bir kısmını kaçırdığında' },
+      { en: 'Do you mean…?', say: 'Do you mean the blue one?', tr: 'Maviyi mi kastediyorsunuz?', when: 'Doğru anladığını kontrol ederken' },
+      { en: 'How do you say … in English?', say: 'How do you say "fatura" in English?', tr: '"Fatura" İngilizcede nasıl denir?', when: 'Kelimeyi bulamadığında' },
+      { en: "I'm still learning English.", say: "Sorry, I'm still learning English.", tr: 'Kusura bakmayın, İngilizceyi hâlâ öğreniyorum.', when: 'Karşındakinden sabır isterken' },
+    ],
+  },
+  {
+    id: 'time',
+    title: 'Düşünmek için zaman kazan',
+    sub: 'Cevabı ararken sessiz kalma',
+    level: 'A2',
+    scenarios: ['*'],
+    chunks: [
+      { en: 'Let me think…', say: 'Hmm, let me think.', tr: 'Hımm, bir düşüneyim.', when: 'Cevap için birkaç saniye gerektiğinde' },
+      { en: "That's a good question.", say: "That's a good question.", tr: 'Bu güzel bir soru.', when: 'Zor bir soru geldiğinde' },
+      { en: 'How can I put it…', say: 'How can I put it… it was a bit strange.', tr: 'Nasıl desem… biraz tuhaftı.', when: 'Doğru kelimeyi ararken' },
+      { en: "I'm not sure, but I think…", say: "I'm not sure, but I think it's on Monday.", tr: 'Emin değilim ama sanırım pazartesi.', when: 'Tam bilmediğinde' },
+      { en: 'Well, actually…', say: 'Well, actually, I prefer tea.', tr: 'Aslında ben çayı tercih ederim.', when: 'Cümleye yumuşak başlamak için' },
+      { en: "What I mean is…", say: 'What I mean is, I need more time.', tr: 'Demek istediğim, daha fazla zamana ihtiyacım var.', when: 'Kendini daha açık anlatmak için' },
+      { en: 'It depends on…', say: 'It depends on the weather.', tr: 'Havaya bağlı.', when: 'Kesin cevap veremediğinde' },
+    ],
+  },
+  {
+    id: 'cafe',
+    title: 'Kafe ve restoran',
+    sub: 'Sipariş, istek, hesap',
+    level: 'A2',
+    scenarios: ['cafe', 'restaurant'],
+    chunks: [
+      { en: 'Could I get…?', say: 'Could I get a large latte, please?', tr: 'Büyük bir latte alabilir miyim lütfen?', when: 'Sipariş verirken' },
+      { en: "I'll have…", say: "I'll have the chicken salad.", tr: 'Tavuk salatası alayım.', when: 'Menüden seçerken' },
+      { en: 'Can I have it without…?', say: 'Can I have it without onions?', tr: 'Soğansız olabilir mi?', when: 'Bir şeyi çıkarmak istediğinde' },
+      { en: 'What do you recommend?', say: 'What do you recommend?', tr: 'Ne önerirsiniz?', when: 'Kararsız kaldığında' },
+      { en: 'To go, please. / For here, please.', say: 'To go, please.', tr: 'Paket olsun lütfen.', when: 'Burada mı götürmek mi sorulduğunda' },
+      { en: 'Could we have the bill?', say: 'Could we have the bill, please?', tr: 'Hesabı alabilir miyiz lütfen?', when: 'Ödeme zamanı' },
+      { en: 'Is service included?', say: 'Is service included?', tr: 'Servis ücreti dahil mi?', when: 'Bahşiş konusunda emin değilken' },
+      { en: 'Excuse me, I think there is a mistake.', say: 'Excuse me, I think there is a mistake in the bill.', tr: 'Affedersiniz, sanırım hesapta bir hata var.', when: 'Yanlış bir şey geldiğinde' },
+    ],
+  },
+  {
+    id: 'shop',
+    title: 'Alışveriş',
+    sub: 'Sorma, deneme, ödeme',
+    level: 'A2',
+    scenarios: ['market'],
+    chunks: [
+      { en: "I'm looking for…", say: "I'm looking for a warm jacket.", tr: 'Sıcak tutan bir ceket arıyorum.', when: 'Ne istediğini söylerken' },
+      { en: 'Do you have this in…?', say: 'Do you have this in a smaller size?', tr: 'Bunun daha küçük bedeni var mı?', when: 'Beden ya da renk sorarken' },
+      { en: 'Can I try it on?', say: 'Can I try it on?', tr: 'Deneyebilir miyim?', when: 'Kıyafet denemek istediğinde' },
+      { en: 'How much is…?', say: 'How much is this one?', tr: 'Bu kaç para?', when: 'Fiyat sorarken' },
+      { en: "I'm just looking, thanks.", say: "I'm just looking, thanks.", tr: 'Sadece bakıyorum, teşekkürler.', when: 'Satıcı yardım teklif ettiğinde' },
+      { en: 'Can I pay by card?', say: 'Can I pay by card?', tr: 'Kartla ödeyebilir miyim?', when: 'Kasada' },
+      { en: "I'd like to return this.", say: "I'd like to return this, please. It doesn't fit.", tr: 'Bunu iade etmek istiyorum, olmuyor.', when: 'İade ederken' },
+    ],
+  },
+  {
+    id: 'travel',
+    title: 'Yol ve ulaşım',
+    sub: 'Yol sorma, bilet, istasyon',
+    level: 'A2',
+    scenarios: ['directions', 'airport'],
+    chunks: [
+      { en: 'Excuse me, how do I get to…?', say: 'Excuse me, how do I get to the train station?', tr: 'Affedersiniz, tren istasyonuna nasıl giderim?', when: 'Yol sorarken' },
+      { en: 'Is it far from here?', say: 'Is it far from here?', tr: 'Buradan uzak mı?', when: 'Mesafeyi sorarken' },
+      { en: 'Which bus goes to…?', say: 'Which bus goes to the city centre?', tr: 'Hangi otobüs şehir merkezine gidiyor?', when: 'Otobüs ararken' },
+      { en: "A single/return ticket to…, please.", say: 'A return ticket to Oxford, please.', tr: "Oxford'a gidiş-dönüş bir bilet lütfen.", when: 'Bilet alırken' },
+      { en: 'What time does … leave?', say: 'What time does the next train leave?', tr: 'Sonraki tren saat kaçta kalkıyor?', when: 'Saat sorarken' },
+      { en: 'Is this the right platform for…?', say: 'Is this the right platform for London?', tr: "Londra için doğru peron burası mı?", when: 'Emin olmak istediğinde' },
+      { en: 'Could you tell me when to get off?', say: 'Could you tell me when to get off?', tr: 'Ne zaman inmem gerektiğini söyler misiniz?', when: 'Durağı bilmediğinde' },
+    ],
+  },
+  {
+    id: 'hotel',
+    title: 'Otel ve konaklama',
+    sub: 'Giriş, istek, sorun',
+    level: 'A2',
+    scenarios: ['hotel'],
+    chunks: [
+      { en: 'I have a reservation under…', say: 'Hi, I have a reservation under Bektaş.', tr: 'Merhaba, Bektaş adına rezervasyonum var.', when: 'Girişte' },
+      { en: 'What time is check-out?', say: 'What time is check-out?', tr: 'Çıkış saat kaçta?', when: 'Saatleri sorarken' },
+      { en: 'Is breakfast included?', say: 'Is breakfast included?', tr: 'Kahvaltı dahil mi?', when: 'Fiyata neler dahil diye sorarken' },
+      { en: "There's a problem with…", say: "There's a problem with the air conditioning in my room.", tr: 'Odamdaki klimada bir sorun var.', when: 'Şikâyet ederken' },
+      { en: 'Could I have…?', say: 'Could I have an extra towel, please?', tr: 'Bir havlu daha alabilir miyim?', when: 'Bir şey isterken' },
+      { en: 'Can I leave my luggage here?', say: 'Can I leave my luggage here until five?', tr: "Bavulumu saat beşe kadar burada bırakabilir miyim?", when: 'Çıkıştan sonra' },
+    ],
+  },
+  {
+    id: 'meet',
+    title: 'Tanışma ve sohbet',
+    sub: 'Kendini anlatma, soru sorma',
+    level: 'A2',
+    scenarios: ['neighbour'],
+    chunks: [
+      { en: 'Nice to meet you.', say: "Nice to meet you. I'm Onur.", tr: 'Tanıştığımıza memnun oldum. Ben Onur.', when: 'İlk tanışmada' },
+      { en: 'Where are you from?', say: 'Where are you from originally?', tr: 'Aslen nerelisin?', when: 'Sohbeti açarken' },
+      { en: 'What do you do?', say: 'What do you do for a living?', tr: 'Ne iş yapıyorsun?', when: 'İş sorarken' },
+      { en: 'How long have you been…?', say: 'How long have you been living here?', tr: 'Ne zamandır burada yaşıyorsun?', when: 'Merak gösterirken' },
+      { en: 'Me too! / Really?', say: "Really? Me too! That's funny.", tr: 'Gerçekten mi? Ben de! Ne komik.', when: 'Sohbeti canlı tutarken' },
+      { en: 'What about you?', say: 'I love cooking. What about you?', tr: 'Yemek yapmayı çok severim. Ya sen?', when: 'Soruyu geri çevirirken' },
+      { en: 'It was nice talking to you.', say: 'It was nice talking to you. See you around!', tr: 'Seninle konuşmak güzeldi. Görüşürüz!', when: 'Sohbeti bitirirken' },
+    ],
+  },
+  {
+    id: 'ask',
+    title: 'Rica ve izin',
+    sub: 'Kibar istekler',
+    level: 'B1',
+    scenarios: ['*'],
+    chunks: [
+      { en: 'Could you … please?', say: 'Could you help me with this, please?', tr: 'Bu konuda bana yardım edebilir misiniz lütfen?', when: 'Yardım isterken' },
+      { en: 'Would you mind if I…?', say: 'Would you mind if I opened the window?', tr: 'Pencereyi açsam sakıncası var mı?', when: 'İzin isterken' },
+      { en: 'Is it okay if…?', say: 'Is it okay if I sit here?', tr: 'Buraya otursam olur mu?', when: 'Rahat bir şekilde izin isterken' },
+      { en: 'I was wondering if…', say: 'I was wondering if you could give me a discount.', tr: 'Acaba bana indirim yapabilir misiniz diye merak ediyordum.', when: 'Çok kibar bir rica' },
+      { en: 'Do you happen to know…?', say: 'Do you happen to know where the pharmacy is?', tr: 'Acaba eczanenin nerede olduğunu biliyor musunuz?', when: 'Bilgi sorarken' },
+      { en: 'Thanks a lot, I really appreciate it.', say: 'Thanks a lot, I really appreciate it.', tr: 'Çok teşekkürler, gerçekten minnettarım.', when: 'Yardımdan sonra' },
+    ],
+  },
+  {
+    id: 'opinion',
+    title: 'Fikir bildirme',
+    sub: 'Katılma, katılmama, öneri',
+    level: 'B1',
+    scenarios: ['neighbour'],
+    chunks: [
+      { en: 'I think… / In my opinion…', say: 'In my opinion, it’s too expensive.', tr: 'Bence çok pahalı.', when: 'Fikrini söylerken' },
+      { en: 'I totally agree.', say: 'I totally agree with you.', tr: 'Sana tamamen katılıyorum.', when: 'Katıldığında' },
+      { en: "I see your point, but…", say: "I see your point, but I think it's risky.", tr: 'Ne demek istediğini anlıyorum ama bence riskli.', when: 'Kibarca katılmadığında' },
+      { en: 'How about…?', say: 'How about meeting on Saturday?', tr: 'Cumartesi buluşmaya ne dersin?', when: 'Öneri yaparken' },
+      { en: "That sounds great, but…", say: "That sounds great, but I'm busy on Friday.", tr: 'Harika görünüyor ama cuma meşgulüm.', when: 'Bir teklifi kibarca reddederken' },
+      { en: "I'd rather…", say: "I'd rather stay at home tonight.", tr: 'Bu akşam evde kalmayı tercih ederim.', when: 'Tercihini söylerken' },
+    ],
+  },
+  {
+    id: 'health',
+    title: 'Doktor ve eczane',
+    sub: 'Şikâyetini anlatma',
+    level: 'B1',
+    scenarios: ['doctor'],
+    chunks: [
+      { en: "I've got a…", say: "I've got a terrible headache.", tr: 'Başım çok ağrıyor.', when: 'Şikâyetini söylerken' },
+      { en: "I've been feeling … since…", say: "I've been feeling sick since yesterday.", tr: 'Dünden beri kendimi hasta hissediyorum.', when: 'Ne zamandır sürdüğünü anlatırken' },
+      { en: 'It hurts when I…', say: 'It hurts when I walk.', tr: 'Yürüyünce acıyor.', when: 'Ağrıyı tarif ederken' },
+      { en: "I'm allergic to…", say: "I'm allergic to penicillin.", tr: 'Penisiline alerjim var.', when: 'Alerjini söylerken' },
+      { en: 'How often should I take it?', say: 'How often should I take it?', tr: 'Ne sıklıkla almalıyım?', when: 'İlaç alırken' },
+      { en: 'Do I need a prescription?', say: 'Do I need a prescription for this?', tr: 'Bunun için reçete gerekiyor mu?', when: 'Eczanede' },
+    ],
+  },
+  {
+    id: 'sorry',
+    title: 'Özür ve teşekkür',
+    sub: 'Günlük nezaket',
+    level: 'A2',
+    scenarios: ['*'],
+    chunks: [
+      { en: "I'm running late.", say: "Sorry, I'm running late. I'll be there in ten minutes.", tr: 'Kusura bakma, geç kalıyorum. On dakikaya oradayım.', when: 'Geç kalacağında' },
+      { en: 'Sorry about that.', say: 'Oh, sorry about that!', tr: 'Ah, kusura bakma!', when: 'Küçük bir hatada' },
+      { en: "It's not a big deal.", say: "Don't worry, it's not a big deal.", tr: 'Merak etme, önemli bir şey değil.', when: 'Biri senden özür dilediğinde' },
+      { en: 'No problem at all.', say: 'No problem at all.', tr: 'Hiç sorun değil.', when: 'Teşekküre cevap verirken' },
+      { en: 'Thanks for…', say: 'Thanks for waiting.', tr: 'Beklediğin için teşekkürler.', when: 'Bir şey için teşekkür ederken' },
+      { en: 'I owe you one.', say: 'Thanks, I owe you one!', tr: 'Sağ ol, sana borçluyum!', when: 'Bir arkadaş yardım ettiğinde' },
+    ],
+  },
+];
+
+export const getSituation = (id) => situations.find((s) => s.id === id);
+
+// Situations that help in a given role-play scenario: its own first, then the general ones.
+export function chunksFor(scenarioId) {
+  const own = situations.filter((s) => s.scenarios.includes(scenarioId));
+  const general = situations.filter((s) => s.scenarios.includes('*'));
+  return [...own, ...general];
+}
